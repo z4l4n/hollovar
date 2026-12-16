@@ -826,12 +826,7 @@ function cucu(e,h){
   const down=flop?1:rise||h**3,beat=u*6*pi;
   const bob=flop?Math.abs(cos(beat/2))*13:Math.abs(sin(e.walk))*3;
   const tilt=-down*1.39+(flop?.22*sin(beat):.04*sin(time*4));
-  if(h)labelCucuMove(e.dir);
-  if(flop){
-    const headX=3*cos(tilt)+69*sin(tilt);
-    const headY=-44-bob+3*sin(tilt)-69*cos(tilt);
-    fishBuff(headX,headY-87,u);
-  }
+  if(flop)fishBuff(flopDuration-e.timer,e.dir);
   if(flop){
     at(0,-12,1,.21);
     ctx.beginPath();ctx.arc(0,0,103,beat-2.6,beat);
@@ -875,28 +870,37 @@ function cucu(e,h){
   else shape('M3 11Q12 16 19 10',null,'#632e2a',2);
   restore();restore();
 }
-function labelCucuMove(dir){
-  at(0,-181,dir,1);
-  box(-88,-15,176,28,'#08101de0');label('Döglődő hal',0,0,18,gold,1);
-  restore();
-}
-function fishBuff(x,y,u){
-  const pulse=Math.exp(-((u-.17)**2)/.003);
-  at(x,y-6*sin(pi*u),.88+.33*pulse);
-  ctx.globalAlpha=clamp(Math.min(u*18,(1-u)*6),0,1);
-  glow(0,0,81,'#0060ffbd');
-  glow(0,0,46+18*pulse,'#169fffed');
-  circle(0,0,34+12*pulse,null,'#8bdfff9c',1.7);
-  for(let i=0;i<8;i++){
-    const a=pi*i/4+u*.48,r=34+9*pulse;
-    line(r*cos(a),r*sin(a),(r+5+11*pulse)*cos(a),(r+5+11*pulse)*sin(a),'#adeaff',1.6);
+// A brief proc flash. The glowing fish and its name pop in and fade out together.
+const fishFlash=.78;
+function fishBuff(t,dir){
+  if(t>=fishFlash)return;
+  const pop=Math.exp(-t*14),wave=1-Math.exp(-t*7);
+  at(0,-158-22*t,dir*(1+.6*pop),1+.6*pop);
+  ctx.globalAlpha=clamp(Math.min(t*28,(fishFlash-t)/.3),0,1);
+  glow(0,0,128,'#0060ffa8');glow(0,0,58+34*pop,'#169fffed');
+  circle(0,0,36+46*wave,null,'#8bdfff66',2.4-1.6*wave);
+  for(let i=0;i<12;i++){
+    const a=pi*i/6+t*.9,r=46+6*wave,l=i%2?9:19;
+    line(r*cos(a),r*sin(a),(r+l)*cos(a),(r+l)*sin(a),'#adeaff',i%2?1.2:2);
   }
-  ctx.shadowColor='#36aaff';ctx.shadowBlur=10;
+  ctx.shadowColor='#36aaff';ctx.shadowBlur=16;
+  for(const i of [-1,1]){
+    at(i*(8*wave),0,i,1);
+    shape('M66 -47Q104 0 66 47Q84 0 66 -47Z',vertical(-47,94,'#2b8cff','#e3fbff','#2b8cff'));
+    shape('M84 -29Q106 0 84 29Q95 0 84 -29Z','#7fcfff');
+    restore();
+  }
+  at(0,0,1.3*dir,1.3);
   shape('M-16 -8Q-4 -21 8 -22L15 -12M-4 9L5 22L15 10','#1179ff','#a2e8ff',2);
   shape('M-18 0Q5 -30 32 0Q6 29 -18 3L-34 15Q-27 0 -34 -15Z',
     vertical(-16,32,'#d4faff','#308aff','#0039ab'),'#d2faff',2.4);
   shape('M12 -9Q5 0 12 9M-2 -3L-9 5L1 3',null,'#d2faff',2);
   circle(19,-3,3.8,ink,'#e1faff',1.5);
+  restore();
+  ctx.font='bold 30px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.letterSpacing='2px';ctx.lineJoin='round';
+  ctx.strokeStyle='#04122e';ctx.lineWidth=7;ctx.strokeText('Döglődő hal',1,-76);
+  ctx.fillStyle=vertical(-90,28,'#ffffff','#c9f3ff','#4fb2ff');ctx.fillText('Döglődő hal',1,-76);
   restore();
 }
 function turboTree(e){

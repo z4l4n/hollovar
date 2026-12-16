@@ -299,7 +299,7 @@ function tickCucu(e,dt){
       audio.fx('warn');
     }
   }else if(e.ai==='wind'&&e.timer<=0){
-    e.ai='flop';e.timer=flopDuration;e.beat=0;
+    e.ai='flop';e.timer=flopDuration;e.beat=0;audio.fx('splash');
   }else if(e.ai==='flop'){
     const u=clamp(1-e.timer/flopDuration,0,1);
     const beat=Math.min(3,Math.floor(u*3+.5));

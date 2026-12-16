@@ -189,7 +189,20 @@ const audio = (() => {
       case 'crack':
         noise(540,'lowpass',.42,.51);noise(1660,'bandpass',.2,.31);
         note(195,.1,.64,.04,t,'triangle',44);break;
+      case 'splash':
+        noise(1250,'bandpass',.34,.62,.016,t);noise(4700,'highpass',.075,.44,.03,t+.02);
+        noise(380,'lowpass',.4,.5,.012,t);
+        for(let i=0;i<15;i++){
+          const at=t+.07+i*.062+Math.random()*.03,drop=420+Math.random()*760;
+          note(drop,.05+Math.random()*.05,.085,.008,at,'sine',drop*(1.7+Math.random()*.6));
+        }
+        break;
       case 'flop':
+        noise(1700,'bandpass',.2,.3,.02,t+.02);
+        for(let i=0;i<4;i++){
+          const drop=560+Math.random()*700;
+          note(drop,.055,.075,.008,t+.06+i*.045,'sine',drop*1.9);
+        }
         note(184,.28,.21,.003,t,'triangle',43);
         noise(520,'lowpass',.65,.18,.005,t);
         noise(2380,'bandpass',.13,.14,.012,t+.035);
