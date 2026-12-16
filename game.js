@@ -20,7 +20,7 @@ let archer=false,arrows=[],fallen=[],warning=0;
 let ledges=[];
 const gifts=[
  ['Vérhold','Minden elesett ellenfél után','15 életerőt nyersz.','leech'],
- ['Vasakarat','A támadásaid 35%-kal','erősebbek.','power'],
+ ['Vasakarat','A támadásaid 20%-kal','erősebbek.','power'],
  ['Hollótoll','A kitérés feleannyi','állóképességbe kerül.','feather'],
  ['Kőszív','40 életerőt kapsz, a felső','határ is ennyivel nő.','heart'],
  ['Ezüstkehely','Két gyógyitalt kapsz.','Az italok többet gyógyítanak.','flask'],
@@ -405,7 +405,7 @@ function tickEnemy(e,dt) {
 function choose(i) {
   const p=hero, type=choices[i][3];
   p.blessings.push(type);
-  if(type==='power')p.power*=1.35;
+  if(type==='power')p.power*=1.2;
   if(type==='heart'){p.max+=40;p.hp+=40;}
   if(type==='leech')p.leech=15;
   if(type==='feather')p.cost*=.5;
