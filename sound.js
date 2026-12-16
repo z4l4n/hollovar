@@ -1,6 +1,7 @@
 // All sounds, including the score, are synthesized locally.
 const audio = (() => {
-  let ac, master, score, echo, white, next, beat = 0, muted = false,quiet=false,scoring=false;
+  let ac, master, score, deck, echo, white, next, beat = 0, muted = false,level=1,scoring=false,mixing=false,groove=0;
+  const bus=()=>mixing?deck:scoring?score:master;
   function gain(dest, level) {
     const n = ac.createGain();
     n.gain.value = level;
@@ -14,7 +15,7 @@ const audio = (() => {
     filter.Q.value=.55;
     source.buffer=white;
     source.loop=true;
-    const out = gain(scoring?score:master, vol);
+    const out = gain(bus(), vol);
     source.connect(filter).connect(out);
     source.start(start,Math.random()*5);
     if(duration) {
@@ -28,13 +29,13 @@ const audio = (() => {
     g.exponentialRampToValueAtTime(.00001,t+d);
   }
   function note(f,v,d,a=0.005,t=ac.currentTime,type='sine',end=f) {
-    const wave=ac.createOscillator(), amp=gain(scoring?score:master,0);
+    const wave=ac.createOscillator(), amp=gain(bus(),0);
     wave.type=type;
     wave.frequency.setValueAtTime(f,t);
     wave.frequency.exponentialRampToValueAtTime(end,t+d);
     envelope(amp.gain,t,v,a,d);
     wave.connect(amp);
-    if(!scoring)amp.connect(echo);
+    if(!scoring&&!mixing)amp.connect(echo);
     wave.start(t);
     wave.stop(t+d+.03);
   }
@@ -62,6 +63,7 @@ const audio = (() => {
     echo=gain(hall,.58);
     score=gain(master,1);
     score.connect(echo);
+    deck=gain(master,1.15);
     if(rain){
       noise(600,'lowpass',.16);
       noise(2600,'bandpass',.026);
@@ -72,12 +74,44 @@ const audio = (() => {
   const roots = [36.71,36.71,29.135,32.70,36.71,38.89,29.135,27.50];
   const melody=[293.66,0,440,0,466.16,440,0,220,261.63,0,233.08,0,196,0,0,0,
       146.83,0,293.66,349.23,311.13,0,233.08,0,220,0,174.61,146.83,164.81,0,138.59,0];
-  function update(boss,hush) {
+  // A dusty two-bar boom bap loop. Mode 2 plays the same loop slower and lower.
+  const kicks=[0,7,10,16,19,26],snares=[4,12,20,28];
+  const bass={0:73.42,3:73.42,6:87.31,10:65.41,16:73.42,19:73.42,22:110,26:98,29:87.31};
+  const keys={0:[293.66,349.23,440],6:[293.66,349.23,440],16:[233.08,293.66,349.23],22:[261.63,329.63,392]};
+  function loop(n,t,mode){
+    const p=mode===2?.82:1;
+    if(kicks.includes(n)){note(152*p,.62,.27,.002,t,'sine',41);noise(1500,'lowpass',.12,.03,.001,t);}
+    if(snares.includes(n)){noise(1850*p,'bandpass',.62,.19,.002,t);noise(5200,'highpass',.12,.12,.002,t);note(212*p,.24,.12,.002,t,'triangle',138);}
+    if(n%2===0)noise(8200,'highpass',n%4?.1:.065,n%16===14?.2:.045,.002,t);
+    if(n===15||n===23)noise(1700*p,'bandpass',.13,.07,.002,t);
+    if(bass[n])note(bass[n]*p,.34,.36/p,.012,t,'triangle',bass[n]*p*.99);
+    if(keys[n])for(const f of keys[n]){note(f*p,.062,.62/p,.006,t,'triangle');note(f*2*p,.018,.4/p,.004,t);}
+    if(n===30)note(340*p,.07,.09,.01,t,'sawtooth',1150*p);
+    if(n===31)note(1150*p,.07,.1,.01,t,'sawtooth',290*p);
+    if(Math.random()<.4)noise(4300,'bandpass',.05,.012,.001,t+Math.random()*.1);
+  }
+  function update(boss,hush,mode=0) {
     if(!ac) return;
     const now=ac.currentTime;
-    if(quiet!==hush){
-      quiet=hush;
-      score.gain.setTargetAtTime(hush?.02:1,now,hush?.06:.32);
+    const target=mode?.05:hush?.02:1;
+    if(level!==target){
+      score.gain.setTargetAtTime(target,now,target<1?.06:.32);
+      level=target;
+    }
+    if(groove!==mode){
+      if(!mode||!groove)beat=0;
+      groove=mode;next=now+.05;
+    }
+    if(mode){
+      const step=60/(mode===2?72:92)/4;
+      if(next<now-.2)next=now;
+      mixing=true;
+      while(next<now+.16){
+        loop(beat%32,next+(beat%2?step*.16:0),mode);
+        beat++;next+=step;
+      }
+      mixing=false;
+      return;
     }
     if(next<now-.2) next=now;
     scoring=true;
@@ -208,6 +242,42 @@ const audio = (() => {
         noise(2380,'bandpass',.13,.14,.012,t+.035);
         note(300,.061,.13,.01,t+.052,'sine',710);
         break;
+      case 'scratch':
+        for(let i=0;i<5;i++)note(i%2?1250:310,.12,.1,.012,t+i*.11,'sawtooth',i%2?290:1180);
+        noise(2400,'bandpass',.14,.55,.02,t);break;
+      case 'spin':noise(640,'bandpass',.3,.62,.16);note(120,.09,.5,.1,t,'triangle',240);break;
+      case 'shake':
+        for(let i=0;i<6;i++){
+          noise(4200,'bandpass',.34,.045,.002,t+i*.095);note(1720+i%2*260,.06,.04,.002,t+i*.095,'triangle');
+        }
+        break;
+      case 'spray':noise(6200,'highpass',.3,.5,.015);noise(3300,'bandpass',.3,.48,.02);break;
+      case 'toke':
+        noise(2900,'bandpass',.2,.12,.004,t+.25);
+        noise(5200,'bandpass',.12,.85,.3,t+.72);
+        noise(900,'bandpass',.34,.85,.12,t+1.62);
+        break;
+      case 'high':note(196,.17,1.4,.04,t,'triangle',58);noise(420,'lowpass',.4,.9,.1);break;
+      case 'crit':noise(330,'lowpass',.85,.5);note(96,.4,.6,.004,t,'sine',30);bell(622,.1);break;
+      case 'bless':
+        [261.63,329.63,392,523.25].forEach((f,i)=>note(f,.075,2.5,.35,t+i*.09,'triangle'));
+        bell(523.25,.1,t+.58);bell(783.99,.07,t+.72);break;
+      case 'holy':bell(880,.05);noise(3200,'bandpass',.1,.14);break;
+      case 'sting':
+        noise(5200,'highpass',.16,.95,.03);noise(3100,'bandpass',.2,.8,.02,t+.05);
+        note(410,.12,.3,.02,t+.06,'triangle',760);note(690,.1,.34,.02,t+.36,'triangle',380);
+        break;
+      case 'ignite':
+        noise(420,'lowpass',.75,1,.16);noise(1100,'bandpass',.3,.8,.1,t+.05);
+        note(70,.2,.8,.12,t,'triangle',150);
+        for(let i=0;i<12;i++)noise(1900+Math.random()*2200,'bandpass',.12+Math.random()*.1,.045,.003,t+.18+i*.06+Math.random()*.03);
+        break;
+      case 'flame':
+        noise(560,'lowpass',.42,.72,.3);noise(1500,'bandpass',.13,.6,.26);
+        note(92,.12,.62,.2,t,'triangle',190);break;
+      case 'palm':
+        noise(780,'bandpass',.48,.33,.05);noise(240,'lowpass',.6,.36,.04);
+        note(210,.13,.3,.03,t,'triangle',62);break;
       case 'scrape':
         for(let i=0;i<3;i++){
           noise(860-i*125,'bandpass',.15,.42,.15,t+i*.24);

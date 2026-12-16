@@ -12,8 +12,8 @@ let kills=0, souls=0, record=0, awakenings=0;
 const zones=['Külső várfal','A kísértetvonat','A várkonyha','A holtak hídja','A harangtorony'];
 const finalStage=zones.length-1;
 const slowDuration=5;
-let joint=null;
-const roofs=[[2030,2450],[2570,2900],[3035,3375],[3495,3790]];
+let joint=null,tub=null,radio=null;
+const roofs=[[2030,2450],[2570,2900],[3035,3790]];
 const onRoof=x=>roofs.find(([l,r])=>x>=l&&x<=r);
 let trainDist=0,clouds=[];
 let archer=false,arrows=[],fallen=[],warning=0;
@@ -44,35 +44,42 @@ function reset() {
   combo=0;lastCut=-1;motes=[];trainDist=0;clouds=[];arrows=[];fallen=[];warning=0;
   hero={x:438,y:plank,vx:0,vy:0,dir:1,walk:0,grounded:true,coyote:.1,hp:100+rank()*5,max:100+rank()*5,
     stamina:100,wait:0,inv:0,stun:0,dash:0,cut:0,recover:0,heal:0,potions:3,power:28,regen:33,cost:25,
-    bowAngle:0,land:0,parry:0,guardWait:0,perfect:0,pickup:0,slow:0,leech:0,medicine:48,blessings:[],hit:new Set()};
+    bowAngle:0,land:0,parry:0,guardWait:0,perfect:0,pickup:0,paint:0,crit:0,slow:0,leech:0,medicine:48,blessings:[],hit:new Set()};
   if(archer)hero.power=23;
   gates=[2030,3790,5900,8840,10370];
   spawn();
 }
 function enemy(x,kind) {
-  const boss=kind==='tata', heavy=kind==='heavy';
-  const max=({tata:535,heavy:101,cucu:128,beaver:184,smoker:83,granny:152,jeep:140,bike:90})[kind]||61;
+  const boss=['tata','novice','bboy'].includes(kind), heavy=kind==='heavy';
+  const max=({tata:300,novice:490,bboy:290,heavy:101,cucu:128,beaver:184,smoker:83,granny:152,jeep:140,bike:90})[kind]||61;
   return {x,y:ground,kind,boss,heavy,max,hp:max,dir:-1,walk:0,vy:0,vx:0,ai:'idle',timer:0,
-    wind:0,range:0,hit:false,stun:0,blink:0,active:false,phase:0,scale:boss?1.83:heavy?1.21:1,
+    wind:0,range:0,hit:false,stun:0,blink:0,active:false,phase:0,intro:kind==='novice',scale:kind==='novice'?1.6:kind==='bboy'?1.2:boss?1.83:heavy?1.21:1,
     turn:rand(1.7,3.8),home:x};
 }
 function spawn(){
   cleared=false;gateTime=0;
+  tub=stage===finalStage?{x:gates[stage-1]+1140}:null;
+  radio=stage===1?{x:3622}:null;
   joint={x:[1130,2760,5370,7170,9410][stage],y:ground-177};
   const platforms=stage===0?[[1040,1210,98],[1325,1505,180]]:
     stage===2?[[4430,4610,96],[4740,4890,181],[5010,5170,245]]:[];
   ledges=platforms.map(([left,right,height],i)=>({left,right,y:ground-height,potion:i===platforms.length-1}));
   const left=stage?gates[stage-1]:500;
   const kinds=stage===0?['smoker','crow','crawler']:['shade','crow',pick(['shade','heavy']),'heavy'];
-  enemies=stage===finalStage?[enemy(left+990,'tata')]:kinds.map((kind,i)=>enemy(left+560+i*310+rand(-54,54),kind));
+  enemies=stage===finalStage?[enemy(left+990,'novice')]:kinds.map((kind,i)=>enemy(left+560+i*310+rand(-54,54),kind));
   if(!stage){
     enemies[0].x=970;enemies[1].x=1380;
     Object.assign(enemies[2],{x:1830,boss:true,hp:205,max:205});
   }
-  if(stage===1)enemies.forEach((e,i)=>{
-    e.roof=roofs[i];e.x=e.roof[1]-rand(70,105);
-  });
-  if(stage===2)enemies=['granny','cucu',pick(['smoker','crow']),'granny',pick(['heavy','shade']),'granny'].map((k,i)=>enemy(left+385+i*306+rand(-25,25),k));
+  if(stage===1){
+    enemies[3]=enemy(3535,'bboy');
+    enemies.forEach((e,i)=>{
+      e.roof=roofs[Math.min(i,2)];
+      if(i<2)e.x=e.roof[1]-rand(70,105);
+    });
+    enemies[2].x=3240+rand(-20,20);
+  }
+  if(stage===2)enemies=['granny','cucu',pick(['smoker','crow']),'granny',pick(['heavy','shade']),'tata'].map((k,i)=>enemy(left+385+i*306+rand(-25,25),k));
   if(stage===3){
     enemies=['bike','crow','jeep',pick(['smoker','shade']),'bike'].map((k,i)=>enemy(left+1100+i*419+rand(-40,40),k));
     enemies.unshift(enemy(left+408,'beaver'));
@@ -117,6 +124,13 @@ function damageHero(e,amount) {
 function hitEnemy(e,dir=hero.dir,critical=combo===3) {
   const p=hero;
   e.active=true;
+  if(e.ai==='toke'){
+    burst(e.x-dir*20,e.y-90,'#dfeadf',12,120);audio.fx('holy');return;
+  }
+  if(e.intro){
+    // Nothing can hurt him before the fight begins.
+    burst(e.x-dir*24,e.y-96,'#ffe19a',12,150);audio.fx('holy');return;
+  }
   e.hp=Math.max(0,e.hp-p.power*(critical?1.6:1));e.blink=.14;
   const planted=e.kind==='beaver'&&e.ai!=='idle';
   if(!e.boss&&!planted&&(!e.heavy||e.ai==='idle')&&e.ai!=='flop')e.stun=.15;
@@ -150,7 +164,7 @@ function shotAngle(p){
 }
 function tickPlayer(dt) {
   const p=hero, movement=+(keys.has('KeyD')||keys.has('ArrowRight'))- +(keys.has('KeyA')||keys.has('ArrowLeft'));
-  for(const k of ['wait','stun','inv','cut','dash','recover','coyote','land','parry','guardWait','perfect','pickup'])p[k]=Math.max(0,p[k]-dt);
+  for(const k of ['wait','stun','inv','cut','dash','recover','coyote','land','parry','guardWait','perfect','pickup','paint'])p[k]=Math.max(0,p[k]-dt);
   if(p.heal>0){
     p.heal=Math.max(0,p.heal-dt);
     if(!p.heal){
@@ -341,6 +355,117 @@ function tickTata(e,dt){
     if(e.timer<=0){e.ai='rest';e.timer=e.double?.78:1.07;}
   }else if(e.ai==='rest'&&e.timer<=0)e.ai='idle';
 }
+function setAi(e,ai,timer,fx){
+  e.ai=ai;e.timer=e.wind=timer;
+  if(fx)audio.fx(fx);
+}
+// Spins in on his head and sprays paint. Below half health he lights up:
+// slower from then on, but every hit is critical.
+function tickBboy(e,dt){
+  const dx=hero.x-e.x,dist=Math.abs(dx),pace=e.high?.58:1;
+  const glide=v=>{
+    e.vx=v;e.walk+=dt*9*pace;
+    const x=clamp(e.x+v*dt,e.roof[0]+48,e.roof[1]-70),free=x===e.x+v*dt;
+    e.x=x;return free;
+  };
+  if(!e.started){
+    e.started=true;e.dir=Math.sign(dx)||-1;setAi(e,'pose',1.15,'scratch');
+  }else if(!e.high&&e.hp<=e.max/2&&['idle','rest','spin','away'].includes(e.ai)){
+    e.dir=Math.sign(dx)||e.dir;setAi(e,'toke',2.6,'toke');
+  }else if(e.ai==='pose'){
+    if(e.timer<=0)e.ai='idle';
+  }else if(e.ai==='toke'){
+    if(e.timer<=0){e.high=true;setAi(e,'rest',.4,'high');}
+  }else if(e.ai==='idle'){
+    e.dir=Math.sign(dx)||1;
+    if(hero.x<e.roof[0]){
+      // Out of reach on the previous wagon. Wait by the radio, beyond arrow range.
+      if(e.x<e.roof[1]-71)setAi(e,'away',.6,'spin');else setAi(e,'rest',.4);
+    }else if(dist>170)setAi(e,'spin',1.3,'spin');
+    else{e.hit=false;e.range=205;setAi(e,'wind',e.high?.98:.68,'shake');}
+  }else if(e.ai==='spin'){
+    if(!glide(e.dir*345*pace)||dx*e.dir<125||e.timer<=0)e.ai='idle';
+    if(e.ai==='idle'&&dist>170)setAi(e,'rest',.3);
+  }else if(e.ai==='away'){
+    if(!glide(-e.dir*345*pace)||e.timer<=0)e.ai='idle';
+  }else if(e.ai==='wind'){
+    if(e.timer<=0)setAi(e,'swing',.52,'spray');
+  }else if(e.ai==='swing'){
+    if(!e.hit&&e.timer<.43&&dx*e.dir>-18&&dx*e.dir<205&&ground-hero.y<106){
+      const hp=hero.hp;
+      e.hit=true;damageHero(e,e.high?40:21);
+      if(hero.hp<hp){
+        hero.paint=1.9;hero.paintSeed=Math.floor(rand(1,900));
+        for(const c of ['#ff3fa4','#39e1ff','#ffe23f'])burst(hero.x,hero.y-70,c,13,230);
+        if(e.high){hero.crit=.95;shake=16;audio.fx('crit');}
+      }
+    }
+    if(e.ai==='swing'&&e.timer<=0)setAi(e,'rest',e.high?1.2:.85);
+  }else if(e.ai==='rest'&&e.timer<=0){
+    if(++e.phase%3===0&&dist<190)setAi(e,'away',.5/pace,'spin');
+    else e.ai='idle';
+  }
+}
+const tubWater=58,tubSink=62;
+// Cross blessing, a dip that stings his hand until it catches fire, then palm charges.
+function tickNovice(e,dt){
+  const dx=hero.x-e.x,angry=e.hp<e.max*.5;
+  const next=(ai,timer,fx)=>setAi(e,ai,timer,fx);
+  const hop=(from,to,u,a,b)=>{e.x=mix(from,to,u);e.y=ground+mix(a,b,u)-640*u*(1-u);};
+  const u=clamp(1-e.timer/e.wind,0,1);
+  if(e.intro){
+    if(e.ai==='idle'){e.dir=Math.sign(dx)||-1;next('bless',1.65,'bless');}
+    else if(e.ai==='bless'){
+      if(e.timer<=0){e.from=e.x;e.dir=Math.sign(tub.x-e.x)||1;next('leap',.62,'dash');}
+    }else if(e.ai==='leap'){
+      hop(e.from,tub.x,u,0,tubSink);
+      if(e.timer<=0){
+        next('soak',1.15,'splash');audio.fx('bubbles');e.dir=-1;shake=5;
+        burst(tub.x,ground-tubWater,'#c4f0ff',46,260);
+      }
+    }else if(e.ai==='soak'){
+      if(e.timer<=0)next('sting',.95,'sting');
+    }else if(e.ai==='sting'){
+      if(e.timer<=0){
+        e.to=tub.x-185;next('exit',.6,'splash');
+        burst(tub.x,ground-tubWater,'#c4f0ff',34,240);
+      }
+    }else if(e.ai==='exit'){
+      hop(tub.x,e.to,u,tubSink,0);
+      if(e.timer<=0){
+        e.y=ground;next('ignite',.95,'ignite');shake=4;
+        burst(e.x,ground,'#9fdcf2',18,110);
+      }
+    }else if(e.ai==='ignite'){
+      e.dir=Math.sign(dx)||-1;
+      if(e.timer<=0){e.intro=false;next('idle',0);}
+    }
+    return;
+  }
+  if(e.ai==='idle'){
+    e.dir=Math.sign(dx)||1;
+    if(Math.abs(dx)>610){
+      e.vx=e.dir*170;e.x+=e.vx*dt;e.walk+=dt*7;
+    }else{
+      e.range=Math.min(610,Math.abs(dx)+90);e.hit=false;next('wind',angry?.56:.78,'flame');
+    }
+  }else if(e.ai==='wind'&&e.timer<=0){
+    e.dir=Math.sign(dx)||e.dir;next('rush',1.5);
+  }else if(e.ai==='rush'){
+    e.vx=e.dir*(angry?545:450);
+    e.x=clamp(e.x+e.vx*dt,gates[stage-1]+60,gates[stage]-60);e.walk+=dt*(angry?17:14);
+    if(Math.random()<dt*38)burst(e.x+e.dir*40,e.y-122,Math.random()<.5?'#ff8a2e':'#ffd566',1,70);
+    if(dx*e.dir<-35||e.timer<=0)next('rest',.6);
+    else if(dx*e.dir<118)next('swing',.34,'palm');
+  }else if(e.ai==='swing'){
+    e.vx=e.dir*130;e.x=clamp(e.x+e.vx*dt,gates[stage-1]+60,gates[stage]-60);
+    if(!e.hit&&e.timer<.22&&e.timer>.05&&dx*e.dir>-30&&dx*e.dir<128&&ground-hero.y<104){
+      e.hit=true;const hp=hero.hp;damageHero(e,32);
+      if(hero.hp<hp)burst(hero.x,hero.y-62,'#ff8a2e',34,230);
+    }
+    if(e.ai==='swing'&&e.timer<=0)next('rest',angry?.72:1.05);
+  }else if(e.ai==='rest'&&e.timer<=0)e.ai='idle';
+}
 function releaseGas(e,second){
   clouds.push({gas:true,x:e.x+e.dir*43,y:ground-68,vx:e.dir*(second?385:335),age:0});
   burst(e.x+e.dir*56,ground-67,'#d0e65f',17,79);
@@ -349,7 +474,8 @@ function releaseGas(e,second){
 function tickEnemy(e,dt) {
   const dx=hero.x-e.x, dist=Math.abs(dx), angry=e.boss&&e.hp<e.max*.5;
   const crawl=e.kind==='crawler';
-  if(crawl&&enemies.length>1)return;
+  // These bosses wait for the others to fall, unless the hero hits them first.
+  if(!e.active&&(crawl||['bboy','tata'].includes(e.kind))&&enemies.length>1)return;
   e.blink=Math.max(0,e.blink-dt);e.vx=0;
   const vehicle=e.kind==='bike'||e.kind==='jeep';
   if(!e.active&&!e.boss&&!vehicle){
@@ -373,6 +499,8 @@ function tickEnemy(e,dt) {
   if(e.stun>0){e.stun-=dt;return;}
   e.timer-=dt;
   if(e.kind==='tata'){tickTata(e,dt);return;}
+  if(e.kind==='novice'){tickNovice(e,dt);return;}
+  if(e.kind==='bboy'){tickBboy(e,dt);return;}
   if(e.kind==='cucu'){tickCucu(e,dt);return;}
   if(e.kind==='beaver'){tickBeaver(e,dt);return;}
   if(vehicle){tickVehicle(e,dt);return;}
@@ -422,7 +550,7 @@ function tick(dt){
   hero.slow-=slowTime;
   time+=worldDt;elapsed+=dt;
   flash=Math.max(0,flash-dt*1.45);red=Math.max(0,red-1.6*dt);
-  shake=Math.max(0,shake-dt*37);
+  shake=Math.max(0,shake-dt*37);hero.crit=Math.max(0,hero.crit-dt);
   if(scene==='logo'&&elapsed>3.9)state('title');
   if(scene==='intro'&&elapsed>4.1)state('play');
   if(time>nextStorm) {
@@ -448,7 +576,7 @@ function tick(dt){
     cloud.age+=worldDt;cloud.x+=worldDt*cloud.vx;
     cloud.y=ground-(cloud.gas?32+36*Math.exp(-cloud.age*9):43+39*Math.exp(-cloud.age*7));
     if(Math.abs(hero.x-cloud.x)<(cloud.gas?54:41)&&hero.y>cloud.y-27&&hero.y<ground+80){
-      damageHero(cloud,cloud.gas?31:21);cloud.age=3;
+      damageHero(cloud,cloud.gas?24:21);cloud.age=3;
       burst(cloud.x,cloud.y,'#abe77e',20,114);
     }
   }
@@ -468,7 +596,10 @@ function tick(dt){
     }
   }
   const lead=clamp(hero.vx*.17,-58,58);
-  camX=mix(camX,clamp(hero.x-460+lead,0,gates[stage]-925),1-Math.exp(-6*dt));
+  // Keep the tub in view while the final boss gets ready.
+  const host=enemies.find(e=>e.intro&&e.active);
+  const view=host?Math.max(hero.x-460,(hero.x+tub.x)/2-620):hero.x-460+lead;
+  camX=mix(camX,clamp(view,0,gates[stage]-925),1-Math.exp(-(host?3:6)*dt));
   const down=hero.y>plank+120||camY>180;
   const target=down?clamp(Math.max(hero.y-405,camY>180?ground-600:0),0,ground-528):0;
   camY=mix(camY,target,1-Math.exp(-12*dt));
