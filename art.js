@@ -419,7 +419,7 @@ function hud() {
     label('‹   Ellenfél maradt mögötted',640,653,20,gold);
   }
   if(boss) {
-    const names={crawler:'A KÚSZÓ',bboy:'A MAGNÓS BREAKES',tata:'FINGÓS TATA',novice:'A PAPTANONC'};
+    const names={crawler:'A KÚSZÓ',bboy:'A MAGNÓS BREAKES',tata:'FINGÓS TATA',novice:'A SZENT PAP'};
     label(foes[boss.kind]?.name||names[boss.kind],640,612,22,ivory,5);box(320,639,640,12,gold);box(321,640,638,10,ink);
     box(323,642,634*boss.hp/boss.max,6,'#b53734');
     jewel(315,645,6);jewel(965,645,6);
@@ -1797,6 +1797,24 @@ function noviceHead(e,s){
   }
   restore();
 }
+// A bottle of pool chlorine on the rim. The splash knocks it over and it empties into the water.
+function chlorineBottle(top){
+  const t=tub.spill?time-tub.spill:0,tip=clamp(t/.3,0,1)**2*1.75;
+  at(72,-top);ctx.rotate(-tip);
+  shape('M-10 0V-27Q-10 -33 -4 -35V-42H4V-35Q10 -33 10 -27V0Z','#f1f3ec',ink,2);
+  box(-6,-48,12,7,ink);box(-5,-47,10,5,'#2f6fd0');
+  box(-8,-25,16,15,'#ffd23a');
+  at(0,-21,1);ctx.rotate(pi/4);box(-3,-3,6,6,'#e8572a');restore();
+  ctx.font='bold 6px Arial';ctx.textAlign='center';ctx.fillStyle=ink;ctx.fillText('KLÓR',0,-12);
+  restore();
+  if(t>.25&&t<1){
+    // The pour, from the mouth of the bottle down into the tub.
+    const mx=72-44*sin(1.75),my=-top-44*cos(1.75),alpha=ctx.globalAlpha;
+    ctx.globalAlpha=alpha*Math.min(1,(1-t)*4);
+    shape('M'+(mx-2)+' '+my+'Q'+(mx-8+2*sin(time*30))+' '+(my+6)+' '+(mx-10)+' '+(-top+4)+'L'+(mx-4)+' '+(-top+4)+'Q'+(mx-3)+' '+(my+6)+' '+(mx+2)+' '+my+'Z','#d8f06add');
+    ctx.globalAlpha=alpha;
+  }
+}
 // The altar candle he backs into. It tips over against the tub once it has done its job.
 function altarCandle(){
   const fell=candle.fell?clamp((time-candle.fell)/.45,0,1)**2:0;
@@ -1851,6 +1869,13 @@ function jacuzzi(front){
       glow(x+sin(f*6+i)*16,-top-f*175,22+f*38,'#dff3f6');
     }
     ctx.globalAlpha=alpha;
+    // Chlorine turns the water a sickly green once the bottle has emptied into it.
+    const chlorine=tub.spill?clamp((time-tub.spill-.25)/.8,0,1):0;
+    if(chlorine){
+      save();ctx.globalAlpha*=chlorine*.62;
+      at(0,-top+2,1,.165);circle(0,0,rim-11,vertical(-rim,2*rim,'#6f9a1c','#c4e84e','#efffa8'));restore();
+      restore();
+    }
     // Brass tap on the far rim.
     line(-74,-76,-74,-99,ink,9);line(-74,-76,-74,-99,gold,5.5);
     line(-74,-99,-57,-99,ink,9);line(-74,-99,-57,-99,gold,5.5);line(-57,-99,-57,-92,gold,5.5);
@@ -1883,6 +1908,7 @@ function jacuzzi(front){
       const x=(i-4)*16;
       circle(x,-top+2+1.5*cos(time*6+i),5+2*sin(time*4+i*2),'#f6feffcc','#b7e6f199',1);
     }
+    chlorineBottle(top);
   }
   restore();
 }

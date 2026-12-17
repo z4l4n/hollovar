@@ -274,6 +274,9 @@ const audio = (() => {
         bell(523.25,.1,t+.58);bell(783.99,.07,t+.72);break;
       case 'yelp':voice(true,t);note(540,.08,.5,.02,t+.05,'sawtooth',980);noise(900,'lowpass',.3,.8,.05,t);break;
       case 'quench':noise(5200,'highpass',.32,1.2,.02);noise(2400,'bandpass',.24,1,.05);note(150,.1,.4,.01,t,'triangle',60);break;
+      case 'glug':
+        for(let i=0;i<7;i++)note(210-i*14,.12,.11,.008,t+.1+i*.1,'sine',95);
+        noise(700,'lowpass',.25,.9,.05,t+.08);break;
       case 'holy':bell(880,.05);noise(3200,'bandpass',.1,.14);break;
       case 'sting':
         noise(5200,'highpass',.16,.95,.03);noise(3100,'bandpass',.2,.8,.02,t+.05);

@@ -442,7 +442,7 @@ function tickBboy(e,dt){
 }
 const tubWater=58,tubSink=62;
 // Cross blessing, then he backs into the altar candle. With his robe on fire he jumps into the tub,
-// the water stings his hand until it catches fire, then palm charges.
+// his splash knocks the chlorine into the water, it stings his hand until it catches fire, then palm charges.
 function tickNovice(e,dt){
   const dx=hero.x-e.x,angry=e.hp<e.max*.5;
   const next=(ai,timer,fx)=>setAi(e,ai,timer,fx);
@@ -469,11 +469,13 @@ function tickNovice(e,dt){
     }else if(e.ai==='leap'){
       hop(e.from,tub.x,u,0,tubSink);
       if(e.timer<=0){
-        next('soak',1,'splash');audio.fx('quench');e.dir=-1;shake=5;
+        next('soak',1.3,'splash');audio.fx('quench');e.dir=-1;shake=5;
         e.burning=false;e.singed=true;burst(tub.x,ground-tubWater-40,'#eef6f6',30,150);
         burst(tub.x,ground-tubWater,'#c4f0ff',46,260);
       }
     }else if(e.ai==='soak'){
+      // The splash tips the chlorine bottle off the rim.
+      if(!tub.spill&&u>.12){tub.spill=time;audio.fx('glug');}
       if(e.timer<=0)next('sting',.95,'sting');
     }else if(e.ai==='sting'){
       if(e.timer<=0){
