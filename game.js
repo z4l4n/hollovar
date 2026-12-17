@@ -9,10 +9,14 @@ let scene='logo', elapsed=0, time=0, stage, camX=0,camY=0,shake=0,flash=0,red=0,
 let hero, enemies=[], motes=[], choices=[], selected=0, gates=[], cleared=false, gateTime=0;
 let nextStorm=7, attackBuffer=0, jumpBuffer=0, dodgeBuffer=0, combo=0, lastCut=-1;
 let kills=0, souls=0, record=0, awakenings=0;
-const zones=['Külső várfal','A kísértetvonat','A várkonyha','A holtak hídja','A harangtorony'];
+const zones=['Külső várfal','A kísértetvonat','A várkonyha','A holtak hídja','A régi temető','Az éjféli búcsú','A sajtpince','A harangtorony'];
 const finalStage=zones.length-1;
 const slowDuration=5;
-let joint=null,tub=null,radio=null;
+let joint=null,tub=null,radio=null,candle=null;
+// Stages and enemies from their own files. lands is keyed by stage number, foes by enemy kind.
+const lands={},foes={};
+// Things thrown by those enemies: {x,y,vx,vy,life,age,tick(shot,dt),draw(shot)}.
+let shots=[];
 const roofs=[[2030,2450],[2570,2900],[3035,3790]];
 const onRoof=x=>roofs.find(([l,r])=>x>=l&&x<=r);
 let trainDist=0,clouds=[];
@@ -24,7 +28,11 @@ const gifts=[
  ['Hollótoll','A kitérés feleannyi','állóképességbe kerül.','feather'],
  ['Kőszív','40 életerőt kapsz, a felső','határ is ennyivel nő.','heart'],
  ['Ezüstkehely','Két gyógyitalt kapsz.','Az italok többet gyógyítanak.','flask'],
- ['Sápadt láng','Az állóképességed 65%-kal','gyorsabban töltődik.','breath']
+ ['Sápadt láng','Az állóképességed 65%-kal','gyorsabban töltődik.','breath'],
+ ['Denevérszárny','A levegőben is tudsz','még egyet ugrani.','wings'],
+ ['Tüskevért','Aki megsebez, maga is','30 életerőt veszít.','thorns'],
+ ['Főnixhamu','Ha elesel, egyszer fél','életerővel feltámadsz.','phoenix'],
+ ['Szélcipő','Futás közben 15%-kal','gyorsabb vagy.','boots']
 ];
 try {
   const save=JSON.parse(localStorage.getItem('hollovar.v1')||'{}');
@@ -41,32 +49,33 @@ function state(s) {
 }
 function reset() {
   stage=0;kills=0;camX=camY=red=shake=flash=freeze=0;
-  combo=0;lastCut=-1;motes=[];trainDist=0;clouds=[];arrows=[];fallen=[];warning=0;
+  combo=0;lastCut=-1;motes=[];trainDist=0;clouds=[];shots=[];arrows=[];fallen=[];warning=0;
   hero={x:438,y:plank,vx:0,vy:0,dir:1,walk:0,grounded:true,coyote:.1,hp:100+rank()*5,max:100+rank()*5,
     stamina:100,wait:0,inv:0,stun:0,dash:0,cut:0,recover:0,heal:0,potions:3,power:28,regen:33,cost:25,
-    bowAngle:0,land:0,parry:0,guardWait:0,perfect:0,pickup:0,paint:0,crit:0,slow:0,leech:0,medicine:48,blessings:[],hit:new Set()};
+    bowAngle:0,land:0,parry:0,guardWait:0,perfect:0,pickup:0,paint:0,crit:0,slow:0,leech:0,pace:1,thorns:0,wings:false,airJump:false,phoenix:false,reborn:0,medicine:48,blessings:[],hit:new Set()};
   if(archer)hero.power=23;
-  gates=[2030,3790,5900,8840,10370];
+  gates=[2030,3790,5900,8840,11100,13500,15600,17130];
   spawn();
 }
 function enemy(x,kind) {
-  const boss=['tata','novice','bboy'].includes(kind), heavy=kind==='heavy';
-  const max=({tata:300,novice:490,bboy:290,heavy:101,cucu:128,beaver:184,smoker:83,granny:152,jeep:140,bike:90})[kind]||61;
+  const own=foes[kind],boss=own?!!own.boss:['tata','novice','bboy'].includes(kind), heavy=kind==='heavy';
+  const max=own?own.hp:({tata:300,novice:490,bboy:290,heavy:101,cucu:128,beaver:184,smoker:83,granny:152,jeep:140,bike:90})[kind]||61;
   return {x,y:ground,kind,boss,heavy,max,hp:max,dir:-1,walk:0,vy:0,vx:0,ai:'idle',timer:0,
-    wind:0,range:0,hit:false,stun:0,blink:0,active:false,phase:0,intro:kind==='novice',scale:kind==='novice'?1.6:kind==='bboy'?1.2:boss?1.83:heavy?1.21:1,
+    wind:0,range:0,hit:false,stun:0,blink:0,active:false,phase:0,intro:kind==='novice',scale:own?own.scale||1:kind==='novice'?1.6:kind==='bboy'?1.2:boss?1.83:heavy?1.21:1,
     turn:rand(1.7,3.8),home:x};
 }
 function spawn(){
   cleared=false;gateTime=0;
   tub=stage===finalStage?{x:gates[stage-1]+1140}:null;
+  candle=stage===finalStage?{x:gates[stage-1]+958,fell:0}:null;
   radio=stage===1?{x:3622}:null;
-  joint={x:[1130,2760,5370,7170,9410][stage],y:ground-177};
+  const land=lands[stage],left=stage?gates[stage-1]:500;
+  joint={x:[1130,2760,5370,7170][stage]||left+(land?.joint||570),y:ground-177};
   const platforms=stage===0?[[1040,1210,98],[1325,1505,180]]:
     stage===2?[[4430,4610,96],[4740,4890,181],[5010,5170,245]]:[];
   ledges=platforms.map(([left,right,height],i)=>({left,right,y:ground-height,potion:i===platforms.length-1}));
-  const left=stage?gates[stage-1]:500;
   const kinds=stage===0?['smoker','crow','crawler']:['shade','crow',pick(['shade','heavy']),'heavy'];
-  enemies=stage===finalStage?[enemy(left+990,'novice')]:kinds.map((kind,i)=>enemy(left+560+i*310+rand(-54,54),kind));
+  enemies=stage===finalStage?[enemy(left+880,'novice')]:kinds.map((kind,i)=>enemy(left+560+i*310+rand(-54,54),kind));
   if(!stage){
     enemies[0].x=970;enemies[1].x=1380;
     Object.assign(enemies[2],{x:1830,boss:true,hp:205,max:205});
@@ -84,7 +93,21 @@ function spawn(){
     enemies=['bike','crow','jeep',pick(['smoker','shade']),'bike'].map((k,i)=>enemy(left+1100+i*419+rand(-40,40),k));
     enemies.unshift(enemy(left+408,'beaver'));
   }
+  if(land)enemies=land.enter(left,gates[stage]);
   for(const e of enemies)e.home=e.x;
+}
+// A wooden shelf to jump on. The potion, if any, waits in the middle.
+function shelf(left,right,height,potion=false){ledges.push({left,right,y:ground-height,potion});}
+// Moves an enemy within its stage. Returns false once it is stopped by the edge.
+function roam(e,v,dt){
+  const to=e.x+v*dt;
+  e.vx=v;e.x=clamp(to,gates[stage-1]+60,gates[stage]-60);
+  return e.x===to;
+}
+// Is the hero in front of the enemy, within reach and low enough to be hit?
+function inReach(e,reach,height,behind=20){
+  const dx=(hero.x-e.x)*e.dir;
+  return dx>-behind&&dx<reach&&ground-hero.y<height;
 }
 function begin() {reset();state('intro');audio.start();}
 function spend(n) {
@@ -119,11 +142,17 @@ function damageHero(e,amount) {
   red=.65;shake=11;freeze=.066;
   burst(p.x,p.y-53,'#bf4134',25);
   audio.fx('hurt');
+  if(p.thorns&&e.hp>0&&!e.intro){e.hp=Math.max(1,e.hp-p.thorns);e.blink=.14;burst(e.x,e.y-60,'#b9d977',14);}
+  if(!p.hp&&p.phoenix){
+    p.phoenix=false;p.hp=p.max*.5;p.inv=2;p.reborn=1.6;red=0;
+    burst(p.x,p.y-55,'#ff9a3a',60,320);audio.fx('ignite');
+  }
   if(!p.hp){state('dead');audio.fx('dead');saveRun();}
 }
 function hitEnemy(e,dir=hero.dir,critical=combo===3) {
   const p=hero;
   e.active=true;
+  if(foes[e.kind]?.blocks?.(e,dir))return;
   if(e.ai==='toke'){
     burst(e.x-dir*20,e.y-90,'#dfeadf',12,120);audio.fx('holy');return;
   }
@@ -132,7 +161,7 @@ function hitEnemy(e,dir=hero.dir,critical=combo===3) {
     burst(e.x-dir*24,e.y-96,'#ffe19a',12,150);audio.fx('holy');return;
   }
   e.hp=Math.max(0,e.hp-p.power*(critical?1.6:1));e.blink=.14;
-  const planted=e.kind==='beaver'&&e.ai!=='idle';
+  const planted=e.kind==='beaver'&&e.ai!=='idle'||foes[e.kind]?.steady;
   if(!e.boss&&!planted&&(!e.heavy||e.ai==='idle')&&e.ai!=='flop')e.stun=.15;
   if(!planted)e.x=clamp(e.x+dir*(e.boss?4:17),535,gates[stage]-28);
   if(e.roof)e.x=clamp(e.x,e.roof[0]+34,e.roof[1]-34);
@@ -140,7 +169,9 @@ function hitEnemy(e,dir=hero.dir,critical=combo===3) {
   shake=critical?7:4;freeze=critical?.078:.038;audio.fx(critical?'heavy':'hit');
   if(e.hp>0)return;
   if(e.kind==='tata')clouds=[];
-  fallen.push({...e,dir,life:.47,active:false,ai:'idle',blink:0});
+  const life=foes[e.kind]?.fallTime||.47;
+  fallen.push({...e,dir:foes[e.kind]?.fallTime?e.dir:dir,life,active:false,ai:'idle',blink:0});
+  foes[e.kind]?.onFall?.(e);
   burst(e.x,e.y-62,'#131322',55,245);
   burst(e.x,e.y-50,'#bee9f3',27);
   kills++;souls++;record=Math.max(record,kills);saveRun();
@@ -150,10 +181,10 @@ function hitEnemy(e,dir=hero.dir,critical=combo===3) {
 function shotAngle(p){
   let distance=820,angle=0;
   for(const e of enemies){
-    if(!e.hp||e.kind==='crawler'&&!e.active)continue;
+    if(!e.hp||e.kind==='crawler'&&!e.active||foes[e.kind]?.hidden?.(e))continue;
     const dx=(e.x-p.x)*p.dir;
     if(dx<0||dx>distance||e.x<camX||e.x>camX+W||e.y-camY>H+30)continue;
-    const y=e.y-(e.kind==='crawler'||e.ai==='flop'?30:['crow','beaver'].includes(e.kind)?48:66*e.scale);
+    const y=e.y-(foes[e.kind]?foes[e.kind].body[1]*.55:e.kind==='crawler'||e.ai==='flop'?30:['crow','beaver'].includes(e.kind)?48:66*e.scale);
     const dy=y-(p.y-66);
     if(Math.hypot(dx,dy)>820)continue;
     distance=dx;
@@ -164,7 +195,7 @@ function shotAngle(p){
 }
 function tickPlayer(dt) {
   const p=hero, movement=+(keys.has('KeyD')||keys.has('ArrowRight'))- +(keys.has('KeyA')||keys.has('ArrowLeft'));
-  for(const k of ['wait','stun','inv','cut','dash','recover','coyote','land','parry','guardWait','perfect','pickup','paint'])p[k]=Math.max(0,p[k]-dt);
+  for(const k of ['wait','stun','inv','cut','dash','recover','coyote','land','parry','guardWait','perfect','pickup','paint','reborn'])p[k]=Math.max(0,p[k]-dt);
   if(p.heal>0){
     p.heal=Math.max(0,p.heal-dt);
     if(!p.heal){
@@ -189,13 +220,14 @@ function tickPlayer(dt) {
       p.hit.clear();p.cut=.34;p.recover=combo===3?.56:.4;
       lastCut=time;attackBuffer=0;spend(18);audio.fx('cut');
     }
-    if(jumpBuffer>0&&p.coyote>0&&!p.dash){
+    if(jumpBuffer>0&&!p.dash&&(p.coyote>0||p.airJump)){
+      if(!p.coyote){p.airJump=false;burst(p.x,p.y-8,'#a9c4e8',16,120);}
       p.vy=-606;p.grounded=false;p.coyote=0;jumpBuffer=0;audio.fx('dash');
     }
   }
   if(p.dash)p.vx=p.dir*570;
   else if(!p.stun){
-    p.vx=movement*(p.heal?45:p.parry?52:!archer&&p.cut&&p.grounded?80:338);
+    p.vx=movement*(p.heal?45:p.parry?52:!archer&&p.cut&&p.grounded?80:338*p.pace);
     if(!archer&&p.cut>.17&&p.cut<.28)p.vx+=p.dir*156;
   }
   p.x+=p.vx*dt;
@@ -213,7 +245,7 @@ function tickPlayer(dt) {
   p.y+=p.vy*dt;
   if(p.y>=floor){
     if(!p.grounded&&p.vy>260){p.land=.16;audio.fx('land');burst(p.x,floor,'#94bfcd',13,82);shake=p.vy>750?6:2;}
-    p.y=floor;p.vy=0;p.grounded=true;p.coyote=.11;
+    p.y=floor;p.vy=0;p.grounded=true;p.coyote=.11;p.airJump=p.wings;
     if(roof)p.lastSafe=clamp(p.x,roof[0]+74,roof[1]-100);
     for(const ledge of ledges){
       if(ledge.potion&&floor===ledge.y&&Math.abs(p.x-(ledge.left+ledge.right)/2)<32){
@@ -230,7 +262,7 @@ function tickPlayer(dt) {
     for(const e of enemies) {
       const dx=(e.x-p.x)*p.dir;
       if(e.hp>0&&!p.hit.has(e)&&dx>=-26&&dx<142+e.scale*13&&e.y-p.y<e.scale*110){
-        if(e.kind==='crawler'&&!e.active)continue;
+        if(e.kind==='crawler'&&!e.active||foes[e.kind]?.hidden?.(e))continue;
         p.hit.add(e);hitEnemy(e);
       }
     }
@@ -241,8 +273,10 @@ function tickPlayer(dt) {
     for(const e of enemies){
       const low=e.kind==='crawler'||e.ai==='flop';
       if(low&&!e.active)continue;
-      if(e.hp>0&&Math.abs(e.x-a.x)<(low?63:e.kind==='jeep'?102:e.kind==='crow'?39:26*e.scale)&&
-        a.y>e.y-(low?55:e.kind==='crow'?91:119*e.scale)&&a.y<e.y){
+      const body=foes[e.kind]?.body;
+      if(body&&foes[e.kind].hidden?.(e))continue;
+      if(e.hp>0&&Math.abs(e.x-a.x)<(body?body[0]:low?63:e.kind==='jeep'?102:e.kind==='crow'?39:26*e.scale)&&
+        a.y>e.y-(body?body[1]:low?55:e.kind==='crow'?91:119*e.scale)&&a.y<e.y){
         hitEnemy(e,Math.sign(a.vx),false);a.life=0;break;
       }
     }
@@ -407,7 +441,8 @@ function tickBboy(e,dt){
   }
 }
 const tubWater=58,tubSink=62;
-// Cross blessing, a dip that stings his hand until it catches fire, then palm charges.
+// Cross blessing, then he backs into the altar candle. With his robe on fire he jumps into the tub,
+// the water stings his hand until it catches fire, then palm charges.
 function tickNovice(e,dt){
   const dx=hero.x-e.x,angry=e.hp<e.max*.5;
   const next=(ai,timer,fx)=>setAi(e,ai,timer,fx);
@@ -416,11 +451,26 @@ function tickNovice(e,dt){
   if(e.intro){
     if(e.ai==='idle'){e.dir=Math.sign(dx)||-1;next('bless',1.65,'bless');}
     else if(e.ai==='bless'){
-      if(e.timer<=0){e.from=e.x;e.dir=Math.sign(tub.x-e.x)||1;next('leap',.62,'dash');}
+      if(e.timer<=0){e.from=e.x;next('back',.5);}
+    }else if(e.ai==='back'){
+      // Pleased with himself, he steps back right into the candle.
+      e.x=mix(e.from,candle.x-22,u);e.walk-=dt*7;
+      if(e.timer<=0){
+        candle.fell=time;e.burning=true;next('smell',.75,'flame');
+        burst(candle.x,ground-100,'#ffb24a',14,110);
+      }
+    }else if(e.ai==='smell'){
+      if(e.timer<=0){e.from=e.x;next('panic',1.1,'yelp');}
+    }else if(e.ai==='panic'){
+      // Runs about with his robe ablaze, then makes for the water.
+      e.x=e.from-125*Math.sin(Math.PI*u);e.dir=u<.5?-1:1;e.walk+=dt*18;
+      if(Math.random()<dt*40)burst(e.x+rand(-25,25),e.y-rand(20,90),Math.random()<.5?'#ff8a2e':'#ffd566',1,80);
+      if(e.timer<=0){e.from=e.x;e.dir=1;next('leap',.62,'dash');}
     }else if(e.ai==='leap'){
       hop(e.from,tub.x,u,0,tubSink);
       if(e.timer<=0){
-        next('soak',1.15,'splash');audio.fx('bubbles');e.dir=-1;shake=5;
+        next('soak',1,'splash');audio.fx('quench');e.dir=-1;shake=5;
+        e.burning=false;e.singed=true;burst(tub.x,ground-tubWater-40,'#eef6f6',30,150);
         burst(tub.x,ground-tubWater,'#c4f0ff',46,260);
       }
     }else if(e.ai==='soak'){
@@ -473,19 +523,19 @@ function releaseGas(e,second){
 }
 function tickEnemy(e,dt) {
   const dx=hero.x-e.x, dist=Math.abs(dx), angry=e.boss&&e.hp<e.max*.5;
-  const crawl=e.kind==='crawler';
+  const crawl=e.kind==='crawler',own=foes[e.kind];
   // These bosses wait for the others to fall, unless the hero hits them first.
-  if(!e.active&&(crawl||['bboy','tata'].includes(e.kind))&&enemies.length>1)return;
+  if(!e.active&&(crawl||own?.waits||['bboy','tata'].includes(e.kind))&&enemies.length>1)return;
   e.blink=Math.max(0,e.blink-dt);e.vx=0;
   const vehicle=e.kind==='bike'||e.kind==='jeep';
-  if(!e.active&&!e.boss&&!vehicle){
+  if(!e.active&&!e.boss&&!vehicle&&!own?.still){
     e.turn-=dt;
     if(e.turn<=0||Math.abs(e.x-e.home)>53&&(e.x-e.home)*e.dir>0){
       e.dir*=-1;e.turn=rand(2.4,4.2);
     }
     e.vx=e.dir*18;e.x+=e.vx*dt;e.walk+=dt*1.35;
   }
-  if(!e.active&&dist<(crawl?645:e.boss?730:vehicle?640:e.kind==='smoker'?460:385)&&hero.y>ground-190){
+  if(!e.active&&dist<(own?.sight||crawl&&645||(e.boss?730:vehicle?640:e.kind==='smoker'?460:385))&&hero.y>ground-190){
     if(crawl){
       if(!warning){warning=1.6;audio.fx('scrape');}
       const before=warning;
@@ -498,6 +548,7 @@ function tickEnemy(e,dt) {
   if(!e.active)return;
   if(e.stun>0){e.stun-=dt;return;}
   e.timer-=dt;
+  if(own){own.tick(e,dt);return;}
   if(e.kind==='tata'){tickTata(e,dt);return;}
   if(e.kind==='novice'){tickNovice(e,dt);return;}
   if(e.kind==='bboy'){tickBboy(e,dt);return;}
@@ -539,8 +590,12 @@ function choose(i) {
   if(type==='feather')p.cost*=.5;
   if(type==='flask'){p.medicine+=20;p.potions+=2;}
   if(type==='breath')p.regen*=1.65;
+  if(type==='wings')p.wings=true;
+  if(type==='thorns')p.thorns=30;
+  if(type==='phoenix')p.phoenix=true;
+  if(type==='boots')p.pace=1.15;
   p.hp=Math.min(p.max,p.hp+25);p.stamina=100;
-  arrows=[];clouds=[];fallen=[];stage++;p.x=gates[stage-1]+54;p.y=ground;p.vx=p.vy=p.dash=p.cut=0;p.grounded=true;
+  arrows=[];clouds=[];shots=[];fallen=[];stage++;p.x=gates[stage-1]+54;p.y=ground;p.vx=p.vy=p.dash=p.cut=0;p.grounded=true;
   p.lastSafe=p.x;spawn();state('play');audio.fx('heal');
 }
 function tick(dt){
@@ -581,6 +636,9 @@ function tick(dt){
     }
   }
   clouds=clouds.filter(c=>c.age<2.5);
+  for(const s of shots){s.age+=worldDt;s.life-=worldDt;s.tick(s,worldDt);}
+  shots=shots.filter(s=>s.life>0);
+  lands[stage]?.tick?.(worldDt);
   if(scene!=='play')return;
   if(!cleared&&!enemies.length){
     cleared=true;audio.fx('gate');

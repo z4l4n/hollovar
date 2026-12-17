@@ -1,6 +1,14 @@
 // All sounds, including the score, are synthesized locally.
 const audio = (() => {
   let ac, master, score, deck, echo, white, next, beat = 0, muted = false,level=1,scoring=false,mixing=false,groove=0;
+  // Effects and looping tunes of the stages that live in their own files.
+  const packs=[],extra={},tunes={};
+  const kit={noise,note,bell,out:level=>gain(bus(),level),context:()=>ac,white:()=>white};
+  function extend(pack){
+    packs.push(pack);
+    const {fx={},tunes:songs={}}=pack(kit);
+    Object.assign(extra,fx);Object.assign(tunes,songs);
+  }
   const bus=()=>mixing?deck:scoring?score:master;
   function gain(dest, level) {
     const n = ac.createGain();
@@ -103,11 +111,12 @@ const audio = (() => {
       groove=mode;next=now+.05;
     }
     if(mode){
-      const step=60/(mode===2?72:92)/4;
+      const tune=tunes[mode],step=tune?tune.step:60/(mode===2?72:92)/4;
       if(next<now-.2)next=now;
       mixing=true;
       while(next<now+.16){
-        loop(beat%32,next+(beat%2?step*.16:0),mode);
+        if(tune)tune.play(beat%tune.steps,next);
+        else loop(beat%32,next+(beat%2?step*.16:0),mode);
         beat++;next+=step;
       }
       mixing=false;
@@ -172,6 +181,7 @@ const audio = (() => {
   function fx(id) {
     if(!ac) return;
     const t=ac.currentTime;
+    if(extra[id]){extra[id](t);return;}
     switch(id) {
       case 'thunder':noise(87,'lowpass',1.25,4,.28);noise(200,'lowpass',.32,2,.19,t+.24);break;
       case 'land':noise(265,'lowpass',.55,.28);noise(2300,'bandpass',.09,.21);break;
@@ -262,6 +272,8 @@ const audio = (() => {
       case 'bless':
         [261.63,329.63,392,523.25].forEach((f,i)=>note(f,.075,2.5,.35,t+i*.09,'triangle'));
         bell(523.25,.1,t+.58);bell(783.99,.07,t+.72);break;
+      case 'yelp':voice(true,t);note(540,.08,.5,.02,t+.05,'sawtooth',980);noise(900,'lowpass',.3,.8,.05,t);break;
+      case 'quench':noise(5200,'highpass',.32,1.2,.02);noise(2400,'bandpass',.24,1,.05);note(150,.1,.4,.01,t,'triangle',60);break;
       case 'holy':bell(880,.05);noise(3200,'bandpass',.1,.14);break;
       case 'sting':
         noise(5200,'highpass',.16,.95,.03);noise(3100,'bandpass',.2,.8,.02,t+.05);
@@ -323,5 +335,5 @@ const audio = (() => {
     muted=!muted;
     if(ac) master.gain.setTargetAtTime(muted?0:.65,ac.currentTime,.05);
   }
-  return {start,update,fx,toggle,get muted(){return muted;}};
+  return {start,update,fx,toggle,extend,packs,get extras(){return Object.keys(extra);},get songs(){return Object.keys(tunes);},get muted(){return muted;}};
 })();

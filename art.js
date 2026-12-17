@@ -43,6 +43,7 @@ function lamp(x,y,len,s=1){
   line(-9,33,9,33,'#f8ab45');restore();
 }
 function skyLayer() {
+  if(lands[stage]?.sky){lands[stage].sky();return;}
   if(stage===2){
     const scroll=clamp((camX-3300)*.112,0,208);
     ctx.drawImage(kitchen,-scroll,-76,1490,838);
@@ -151,9 +152,10 @@ function bridge() {
 }
 function pillars(){
   if(stage!==finalStage)return;
-  if(camX<680)return;
+  // The columns were placed when this stage began at 8840.
+  const view=camX-gates[stage-1]+8840;
   for(let i=12;i<23;i++){
-    let x=1700+i*378-camX*.83;
+    let x=1700+i*378-view*.83;
     if(x<-405||x>W+345)continue;
     at(x,ground-camY+15);
     ctx.globalAlpha=.61;
@@ -208,7 +210,7 @@ function arcSlash(a,b,r,color){
   restore();
 }
 function figure(p,npc=false){
-  if(creatures[p.kind]){creature(p);return;}
+  if(creatures[p.kind]||foes[p.kind]){creature(p);return;}
   const boss=p.boss,s=p.scale||1,wind=npc&&p.ai==='wind',swing=npc&&p.ai==='swing';
   const step=p.grounded===false?.64:Math.abs(p.vx)>1?sin(p.walk):0;
   const bob=sin(time*2.75+p.x*.027)*1.4-Math.abs(step)*3;
@@ -406,16 +408,19 @@ function hud() {
     label('Lépj a fénybe   ›',640,633,26,ivory,2);
   }else if(stage===1&&p.x<2290) {
     label('Ugorj át a vagonok között!     SPACE',640,645,19,ivory,1);
+  }else if(lands[stage]?.hint&&p.x<gates[stage-1]+330){
+    label(lands[stage].hint,640,645,19,ivory,1);
   }
   const boss=enemies.find(e=>e.boss&&e.active);
   if(p.perfect>0)label(p.parried?'HÁRÍTÁS':'TÖKÉLETES KITÉRÉS',640,153,20,gold,3);
+  else if(p.reborn>0)label('FŐNIXHAMU',640,153,24,'#ffb45a',4);
   else if(p.pickup>0)label('+1 GYÓGYITAL',640,153,20,gold,3);
   if(!boss&&!cleared&&enemies.every(e=>e.x<camX)){
     label('‹   Ellenfél maradt mögötted',640,653,20,gold);
   }
   if(boss) {
     const names={crawler:'A KÚSZÓ',bboy:'A MAGNÓS BREAKES',tata:'FINGÓS TATA',novice:'A PAPTANONC'};
-    label(names[boss.kind],640,612,22,ivory,5);box(320,639,640,12,gold);box(321,640,638,10,ink);
+    label(foes[boss.kind]?.name||names[boss.kind],640,612,22,ivory,5);box(320,639,640,12,gold);box(321,640,638,10,ink);
     box(323,642,634*boss.hp/boss.max,6,'#b53734');
     jewel(315,645,6);jewel(965,645,6);
     if(boss.kind==='novice'&&boss.ai!=='bless'){
@@ -508,7 +513,9 @@ function draw(){
   skyLayer();pillars();
   at(-camX,-camY);
   opening();
-  if(stage===1)train();else bridge();
+  const land=lands[stage];
+  if(stage===1)train();else if(land?.floor)land.floor();else bridge();
+  land?.back?.();
   for(const l of ledges){
     if(l.left>camX+W||l.right<camX)continue;
     const w=l.right-l.left;
@@ -534,29 +541,35 @@ function draw(){
   if(joint&&scene!=='intro'&&scene!=='title')jointPickup();
   if(radio)boombox();
   const wet=tub&&enemies.some(bathing);
+  if(candle)altarCandle();
   if(tub){jacuzzi(false);if(!wet)jacuzzi(true);}
   if(warning>.50&&warning<.86){
     at(enemies[0].x-46,ground-81,-.77,.77);ctx.globalAlpha=.6;
     crawler(enemies[0],0,0);restore();
   }
   for(const e of fallen){
+    if(foes[e.kind]?.drawFall){foes[e.kind].drawFall(e,1-e.life/foes[e.kind].fallTime);continue;}
     const f=1-e.life/.47;
     at(e.x+e.dir*f*45,e.y);ctx.globalAlpha=1-f;
     ctx.rotate(e.dir*Math.min(1,f*1.65)*(e.kind==='jeep'?.25:1.47));
     ctx.translate(-e.x,-e.y);figure(e,true);restore();
   }
   for(const e of enemies)if(e.kind==='beaver')turboTree(e);
-  for(const e of enemies)if(e.x<camX+W+170)figure(e,true);
+  for(const e of enemies)if(e.x<camX+W+170&&e.ai!=='swing')figure(e,true);
   if(wet)jacuzzi(true);
   figure(hero);
+  // Whoever is striking right now is drawn over the hero, so the weapon stays visible.
+  for(const e of enemies)if(e.x<camX+W+170&&e.ai==='swing')figure(e,true);
   missileLayer();
   for(const cloud of clouds)smokeCloud(cloud);
+  for(const s of shots)s.draw(s);
+  land?.front?.();
   for(const m of motes){
     ctx.globalAlpha=Math.max(0,m.life/m.ttl);
     line(m.x,m.y,m.x-m.vx*.028,m.y-m.vy*.028,m.color,m.size);
   }
   if(hero.crit>0)critLabel();
-  restore();if(stage!==2)weather();restore();
+  restore();if(stage!==2&&land?.rain!==false)weather();restore();
   const v=ctx.createRadialGradient(640,342,216,640,342,760);
   v.addColorStop(0,'#00081700');v.addColorStop(1,'#01040cbd');box(0,0,W,H,v);
   if(hero.slow>0&&scene==='play'){
@@ -578,7 +591,8 @@ function frame(now) {
   let dt=lastFrame?Math.min(.075,(now-lastFrame)*.001):0;
   lastFrame=now;
   const dj=scene==='play'&&enemies.find(e=>e.kind==='bboy'&&e.active);
-  audio.update(enemies.some(e=>e.boss&&e.active)&&scene==='play',warning>0,dj?dj.high?2:1:0);
+  const boss=enemies.find(e=>e.boss&&e.active),tune=scene==='play'&&(foes[boss?.kind]?.tune||lands[stage]?.tune);
+  audio.update(boss&&scene==='play',warning>0,dj?dj.high?2:1:tune||0);
   if(scene!=='pause'&&scene!=='gift'){
     if(freeze>0)freeze-=dt;
     else while(dt>0){
@@ -757,11 +771,11 @@ function creature(e){
     glow(18,-60,42*h,'#fc49146b');
   }
   if(e.blink>0)ctx.rotate(-.12*e.blink/.14);
-  creatures[e.kind](e,h,lunge);
+  (foes[e.kind]?.draw||creatures[e.kind])(e,h,lunge);
   if(e.blink>0)glow(0,-50,74,'#fffae8c1');
   restore();
-  if(e.active&&!e.boss){
-    const barY=e.y-(e.ai==='flop'?90:151);
+  if(e.active&&!e.boss&&!foes[e.kind]?.hidden?.(e)){
+    const barY=e.y-(foes[e.kind]?foes[e.kind].body[1]+22:e.ai==='flop'?90:151);
     box(e.x-32,barY,64,5,ink);box(e.x-31,barY+1,62*e.hp/e.max,3,'#c55945');
   }
 }
@@ -1594,7 +1608,9 @@ function noviceHand(e,h){
   const t=e.timer,u=clamp(1-t/(e.wind||1),0,1),jitter=(a,b)=>[a*sin(time*47),b*cos(time*39)];
   const power=e.hp<e.max/2?1.3:1;
   if(e.ai==='bless')return {at:along([[36,-100],[17,-188],[17,-188],[15,-104],[15,-104],[-15,-130],[32,-130],[19,-118],[19,-118]],u*1.7),burn:0};
-  if(e.ai==='leap')return {at:[34,-196],burn:0};
+  if(e.ai==='leap')return {at:e.singed||!e.burning?[34,-196]:[30+12*sin(time*22),-200+8*cos(time*19)],burn:0};
+  if(e.ai==='panic')return {at:[32+14*sin(time*22),-198+10*cos(time*19)],burn:0};
+  if(e.ai==='smell')return {at:[26,-152],burn:0};
   if(e.ai==='soak')return {at:along([[66,-130],[66,-130],[62,-112],[56,-108]],u),burn:0};
   if(e.ai==='sting'){
     const [a,b]=jitter(8,5);
@@ -1616,9 +1632,9 @@ function noviceHand(e,h){
   return {at:[45,-112],burn:power*.95,red:1,palm:true};
 }
 function novice(e,h){
-  const ai=e.ai,run=ai==='rush',swing=ai==='swing',rest=ai==='rest',air=ai==='leap'||ai==='exit';
-  const inTub=bathing(e),sting=ai==='sting'||ai==='exit',calm=ai==='soak'||ai==='bless';
-  const moving=run||ai==='idle'&&Math.abs(e.vx)>1,pant=rest?sin(time*11)*2.4:sin(time*2.4)*1.1;
+  const ai=e.ai,panic=ai==='panic',fire=e.burning&&['smell','panic','leap'].includes(ai),run=ai==='rush',swing=ai==='swing',rest=ai==='rest',air=ai==='leap'||ai==='exit';
+  const inTub=bathing(e),sting=ai==='sting'||ai==='exit'||panic||fire&&ai==='leap',calm=ai==='soak'||ai==='bless';
+  const moving=run||panic||ai==='back'||ai==='idle'&&Math.abs(e.vx)>1,pant=rest?sin(time*11)*2.4:sin(time*2.4)*1.1;
   const hand=noviceHand(e,h),skin='#e9b48c';
   const u=clamp(1-e.timer/(e.wind||1),0,1);
   save();
@@ -1629,8 +1645,8 @@ function novice(e,h){
   }
   // Trousers and polished shoes below the hem.
   for(const i of [-1,1]){
-    const a=e.walk+(i>0?pi:0),lift=moving?Math.max(0,cos(a))*(run?24:9):0;
-    const x=air?i*13-16:moving?sin(a)*(run?41:17):i*13+(swing?i*17:0),y=air?-20-(i>0?14:0):-lift;
+    const a=e.walk+(i>0?pi:0),lift=moving?Math.max(0,cos(a))*(run||panic?24:9):0;
+    const x=air?i*13-16:moving?sin(a)*(run||panic?41:17):i*13+(swing?i*17:0),y=air?-20-(i>0?14:0):-lift;
     line(i*8,-68,x*.6+(moving?9:2),-34+y*.5,'#15141d',15);
     line(x*.6+(moving?9:2),-34+y*.5,x,y-7,'#0f0e16',12);
     at(x,y);ctx.rotate(air?.5:moving&&lift>4?.45:0);
@@ -1638,10 +1654,10 @@ function novice(e,h){
   }
   ctx.translate(0,run?-3-5*Math.abs(cos(e.walk)):0);
   ctx.translate(0,-62);
-  ctx.rotate(run?.25:swing?.17:h?-.15*Math.min(1,h*1.6):rest?.13:air?(ai==='leap'?.12:-.1):0);
+  ctx.rotate(panic?.16*sin(time*9):run?.25:swing?.17:h?-.15*Math.min(1,h*1.6):rest?.13:air?(ai==='leap'?.12:-.1):0);
   ctx.translate(0,62+(rest?4:0)+(ai==='soak'?2*sin(time*2):0));
-  const sway=run?-30-6*sin(e.walk*2):air?-12:moving?-8+4*sin(e.walk):3*sin(time*1.8);
-  const fly=run?10+5*sin(e.walk*2+1):air?16:0;
+  const sway=panic?-22-8*sin(e.walk*2):run?-30-6*sin(e.walk*2):air?-12:moving?-8+4*sin(e.walk):3*sin(time*1.8);
+  const fly=panic?12:run?10+5*sin(e.walk*2+1):air?16:0;
   // Back arm with the little black book.
   const bx=run?-31-9*sin(e.walk):air?-38:inTub?-58:-27,by=run?-92:air?-156:inTub?-124:rest?-80:-88;
   line(-15,-128,(bx-15)/2-9,(by-128)/2+3,'#171621',17);
@@ -1663,6 +1679,17 @@ function novice(e,h){
   shape('M-13 -84L'+(-17+sway*.55)+' '+(-37-fly*.7)+'L'+(-6+sway*.55)+' '+(-36-fly*.7)+'L-3 -83Z','#742f8a','#1d0b26',1.6);
   shape('M-26 -97Q0 -89 26 -98L25 -82Q0 -73 -25 -81Z',vertical(-98,24,'#9444ab','#5b2270'),'#1d0b26',1.8);
   line(-24,-91,24,-92,'#b36cc8',1.2);
+  if(e.singed)for(let i=0;i<6;i++){
+    // The scorched hem after the dip.
+    const x=-30+i*11+sway*(.6-i*.05),y=-21-fly*.6+(i%2)*3;
+    shape('M'+x+' '+y+'l5 -11l5 10Z','#24140c');
+  }
+  if(fire){
+    // It starts at the back, where the candle touched him, and spreads.
+    const k=ai==='smell'?clamp((.75-e.timer)/.75,0,1):1;
+    for(const [x,y,s,at] of [[-28,-28,.55,0],[-14,-20,.5,.3],[2,-18,.48,.55],[18,-22,.5,.7],[-24,-62,.4,.85]])
+      if(k>at)flame(x+sway*.45,y-fly*.5,s*Math.min(1,(k-at)*3+.3));
+  }
   // Pectoral cross on its cord.
   line(-12,-141,-3,-118,'#a98a4c',1.6);line(13,-141,-3,-118,'#a98a4c',1.6);
   at(-3,-109,.34);crossShape();restore();
@@ -1713,6 +1740,11 @@ function novice(e,h){
   }
   restore();
   restore();
+  if(ai==='smell'&&e.timer<.6||panic){
+    at(-8+(panic?3*sin(time*53):0),-252,e.dir,1);ctx.rotate(panic?.06*sin(time*31):-.04);
+    inked(panic?'Én égek!':'Mi ég itt?',0,0,panic?28:23,panic?['#ffffff','#ffd2a0','#ff5a2a']:['#ffffff','#e8e2d0','#b8b0a0'],panic?'#3a0905':'#1d1a22');
+    restore();
+  }
   if(ai==='bless')procFlash(1.65-e.timer-.58,e.dir,-270,1.05,holyTone,'Szent kereszt',()=>crossShape(1.12));
   if(ai==='sting'&&u>.16){
     const k=Math.exp(-(u-.16)*18);
@@ -1762,6 +1794,33 @@ function noviceHead(e,s){
   if(e.ai==='exit'||e.ai==='ignite')for(let i=0;i<4;i++){
     const f=(time*1.7+i/4)%1;
     line(-16+i*11,16+f*52,-16+i*11,21+f*52,'#b6ecff',2*(1-f)+.4);
+  }
+  restore();
+}
+// The altar candle he backs into. It tips over against the tub once it has done its job.
+function altarCandle(){
+  const fell=candle.fell?clamp((time-candle.fell)/.45,0,1)**2:0;
+  at(candle.x,ground);
+  at(0,0,1,.15);glow(0,0,40,'#000000aa');restore();
+  ctx.rotate(fell*.42);
+  shape('M-20 0L-12 -10H12L20 0Z','#b08a46',ink,2);
+  line(0,-10,0,-46,ink,9);line(0,-10,0,-46,'#d2ab5e',5);circle(0,-28,5,'#e6c47a',ink,1.5);
+  shape('M-15 -46H15L10 -53H-10Z','#e0bb6c',ink,2);
+  box(-9,-102,18,50,ink);box(-7,-100,14,47,vertical(-100,47,'#fffaf0','#ece2cc'));
+  line(0,-90,0,-68,gold,2.6);line(-6,-83,6,-83,gold,2.6);
+  shape('M-7 -100Q-8 -94 -5 -92Q-3 -95 -2 -100Z','#f6eedc');
+  line(0,-100,0,-106,ink,2);
+  if(!candle.fell){
+    glow(0,-114,46+4*sin(time*9),'#ffb34a80');
+    shape('M0 -128Q6 -116 4 -110Q0 -104 -4 -110Q-6 -116 0 -128Z','#ffcf5a');
+    shape('M0 -120Q3 -113 2 -110Q0 -107 -2 -110Q-3 -113 0 -120Z','#fff6d0');
+  }else{
+    const alpha=ctx.globalAlpha;
+    for(let i=0;i<3;i++){
+      const f=(time*.6+i/3)%1;
+      ctx.globalAlpha=alpha*(1-f)*.5;softPuff(sin(f*6+i)*6,-108-f*40,6+f*10,'#d8dcd8');
+    }
+    ctx.globalAlpha=alpha;
   }
   restore();
 }
