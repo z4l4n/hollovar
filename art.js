@@ -50,12 +50,12 @@ function skyLayer() {
     glow(1300-scroll,466,207+sin(time*6)*10,'#f8721e47');
     box(0,0,W,H,'#0e071233');return;
   }
-  const offset=stage===1?145+camX*.084:stage===3?1180+(camX-5400)*.08:stage===finalStage?1290:camX*.084;
+  const offset=stage===1?145+camX*.084:stage===3?1180+(camX-5400)*.08:stage===priestStage?1290:camX*.084;
   const h=772, y=-camY*.103;
   ctx.drawImage(sky,-offset,y,1372,h);
   at(2744-offset,y,-1,1);ctx.drawImage(sky,0,0,1372,h);restore();
   box(0,0,W,H,'#03132726');
-  if(stage===finalStage)box(0,0,W,H,'#52142738');
+  if(stage===priestStage)box(0,0,W,H,'#52142738');
   if(stage===3)box(0,0,W,H,'#1b3f393d');
   if(flash>0)box(0,0,W,H,'rgba(200,225,255,'+flash*(.6+.4*sin(time*32))+')');
   // Mist between the distant castle and the battlements.
@@ -151,7 +151,7 @@ function bridge() {
   restore();
 }
 function pillars(){
-  if(stage!==finalStage)return;
+  if(stage!==priestStage)return;
   // The columns were placed when this stage began at 8840.
   const view=camX-gates[stage-1]+8840;
   for(let i=12;i<23;i++){
@@ -889,7 +889,7 @@ function cucu(e,h){
   ctx.rotate(tilt);
   shape('M-26 -45Q-52 -40 -48 3L-32 6L-16 -23L28 -20L45 -1Q53 -28 24 -48Z','#124c54',ink,3);
   for(const i of [-1,1]){
-    const x=i*41,y=-3+down*(i===1?-31:16);
+    const x=i===1?mix(41,31,e.drag||0):-41,y=i===1?mix(-3-31*down,-54,e.drag||0):-3+16*down;
     line(i*29,-36,x,y,'#256d72',16);circle(x,y,8,'#ce8663',ink,1.5);
   }
   shape('M-22 -53Q-39 -74 -44 -46L-29 -31Q-48 -11 -34 9Q-4 18 37 10Q51 -14 26 -46Z',
@@ -911,8 +911,8 @@ function cucu(e,h){
   if(flop)circle(12,13,5,'#4e1723');
   else shape('M3 11Q12 16 19 10',null,'#632e2a',2);
   restore();
-  const hand=-3-31*down,aim=mix(-.5,.12,down);
-  at(41,hand);ctx.rotate(aim);
+  const drag=e.drag||0,hand=mix(-3-31*down,-54,drag),aim=mix(mix(-.5,.12,down),.05,drag),hold=mix(41,31,drag);
+  at(hold,hand);ctx.rotate(aim);
   at(0,0,1.4);
   shape('M-9 -1.8L27 -4.4L31 0L27 4.4L-9 1.8Z',ivory,'#233c2c',1.4);
   line(12,2,25,-2,'#a79c8a',1);
@@ -921,7 +921,7 @@ function cucu(e,h){
   circle(0,0,8,'#ce8663',ink,1.5);
   line(-2,-5,3,-5,'#8f5540',1.4);line(-1,5,4,5,'#8f5540',1.4);
   restore();restore();
-  const tx=41+43*cos(aim),ty=hand+43*sin(aim);
+  const tx=hold+43*cos(aim),ty=hand+43*sin(aim);
   jointSmoke(tx*cos(tilt)-ty*sin(tilt),tx*sin(tilt)+ty*cos(tilt)-44-bob,bob,Math.abs(e.vx));
   if(flop)fishBuff(flopDuration-e.timer,e.dir);
 }

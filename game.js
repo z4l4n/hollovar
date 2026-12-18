@@ -9,10 +9,12 @@ let scene='logo', elapsed=0, time=0, stage, camX=0,camY=0,shake=0,flash=0,red=0,
 let hero, enemies=[], motes=[], choices=[], selected=0, gates=[], cleared=false, gateTime=0;
 let nextStorm=7, attackBuffer=0, jumpBuffer=0, dodgeBuffer=0, combo=0, lastCut=-1;
 let kills=0, souls=0, record=0, awakenings=0;
-const zones=['Külső várfal','A kísértetvonat','A várkonyha','A holtak hídja','A régi temető','Az éjféli búcsú','A sajtpince','A harangtorony'];
-const finalStage=zones.length-1;
+const zones=['Külső várfal','A kísértetvonat','A várkonyha','A holtak hídja','A régi temető','Az éjféli búcsú','A sajtpince','A harangtorony','A vastelep'];
+const finalStage=zones.length-1,priestStage=7;
 const slowDuration=5;
 let joint=null,tub=null,radio=null,candle=null;
+// The leaf calls Cucu, who then fights at the hero's side.
+let leaf=null,ally=null;
 // Stages and enemies from their own files. lands is keyed by stage number, foes by enemy kind.
 const lands={},foes={};
 // Things thrown by those enemies: {x,y,vx,vy,life,age,tick(shot,dt),draw(shot)}.
@@ -54,7 +56,7 @@ function reset() {
     stamina:100,wait:0,inv:0,stun:0,dash:0,cut:0,recover:0,heal:0,potions:3,power:28,regen:33,cost:25,
     bowAngle:0,land:0,parry:0,guardWait:0,perfect:0,pickup:0,paint:0,crit:0,slow:0,leech:0,pace:1,thorns:0,wings:false,airJump:false,phoenix:false,reborn:0,medicine:48,blessings:[],hit:new Set()};
   if(archer)hero.power=23;
-  gates=[2030,3790,5900,8840,11100,13500,15600,17130];
+  gates=[2030,3790,5900,8840,11100,13500,15600,17130,19830];
   spawn();
 }
 function enemy(x,kind) {
@@ -65,9 +67,9 @@ function enemy(x,kind) {
     turn:rand(1.7,3.8),home:x};
 }
 function spawn(){
-  cleared=false;gateTime=0;
-  tub=stage===finalStage?{x:gates[stage-1]+1140}:null;
-  candle=stage===finalStage?{x:gates[stage-1]+958,fell:0}:null;
+  cleared=false;gateTime=0;leaf=ally=null;
+  tub=stage===priestStage?{x:gates[stage-1]+1140}:null;
+  candle=stage===priestStage?{x:gates[stage-1]+958,fell:0}:null;
   radio=stage===1?{x:3622}:null;
   const land=lands[stage],left=stage?gates[stage-1]:500;
   joint={x:[1130,2760,5370,7170][stage]||left+(land?.joint||570),y:ground-177};
@@ -75,7 +77,7 @@ function spawn(){
     stage===2?[[4430,4610,96],[4740,4890,181],[5010,5170,245]]:[];
   ledges=platforms.map(([left,right,height],i)=>({left,right,y:ground-height,potion:i===platforms.length-1}));
   const kinds=stage===0?['smoker','crow','crawler']:['shade','crow',pick(['shade','heavy']),'heavy'];
-  enemies=stage===finalStage?[enemy(left+880,'novice')]:kinds.map((kind,i)=>enemy(left+560+i*310+rand(-54,54),kind));
+  enemies=stage===priestStage?[enemy(left+880,'novice')]:kinds.map((kind,i)=>enemy(left+560+i*310+rand(-54,54),kind));
   if(!stage){
     enemies[0].x=970;enemies[1].x=1380;
     Object.assign(enemies[2],{x:1830,boss:true,hp:205,max:205});
