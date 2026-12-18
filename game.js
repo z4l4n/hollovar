@@ -666,7 +666,7 @@ function tick(dt){
 }
 function action(k) {
   if(k==='KeyM'){audio.toggle();return;}
-  if(k==='KeyF'){if(document.fullscreenElement)document.exitFullscreen();else canvas.requestFullscreen?.().catch(()=>{});return;}
+  if(k==='KeyF'){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{});return;}
   const ok=k==='Enter'||k==='Space'||k==='Click';
   if(['title','dead','won'].includes(scene)&&['KeyA','KeyD','ArrowLeft','ArrowRight','Digit1','Digit2'].includes(k)){
     archer=['KeyD','ArrowRight','Digit2'].includes(k);return;
@@ -696,15 +696,17 @@ function action(k) {
   if(k.startsWith('Shift')||k==='KeyK'||k==='RightClick')dodgeBuffer=.14;
   if(k==='KeyE'&&hero.potions&&hero.hp<hero.max&&!hero.heal&&!hero.dash&&!hero.cut&&!hero.stun&&!hero.parry)hero.heal=.57;
 }
+function keyDown(code){keys.add(code);action(code);}
+function keyUp(code){
+  keys.delete(code);
+  if(['Space','KeyW','ArrowUp'].includes(code)&&hero.vy< -400&&scene==='play')hero.vy=-400;
+}
 window.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey)return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
-  if(!e.repeat){keys.add(e.code);action(e.code);}
+  if(!e.repeat)keyDown(e.code);
 });
-window.addEventListener('keyup',e=>{
-  keys.delete(e.code);
-  if(['Space','KeyW','ArrowUp'].includes(e.code)&&hero.vy< -400&&scene==='play')hero.vy=-400;
-});
+window.addEventListener('keyup',e=>keyUp(e.code));
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function hovered(e) {
   const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;
@@ -714,11 +716,15 @@ function cursor(e){
   const r=canvas.getBoundingClientRect();
   return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
 }
+// Fingers belong to touch.js, the handlers below are for the mouse.
+const finger=e=>e.pointerType==='touch'||e.pointerType==='pen';
 canvas.addEventListener('pointermove',e=>{
+  if(finger(e))return;
   if(scene==='gift')selected=hovered(e)??selected;
 });
 window.addEventListener('pointerup',()=>keys.delete('Fire'));
 canvas.addEventListener('pointerdown',e=>{
+  if(finger(e))return;
   const m=cursor(e);
   if(['title','dead','won'].includes(scene)&&m.y>=589&&m.y<=647&&Math.abs(m.x-640)<200){
     archer=m.x>=640;return;

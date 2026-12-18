@@ -338,5 +338,7 @@ const audio = (() => {
     muted=!muted;
     if(ac) master.gain.setTargetAtTime(muted?0:.65,ac.currentTime,.05);
   }
+  // Silence while the game is in the background.
+  document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume();});
   return {start,update,fx,toggle,extend,packs,get extras(){return Object.keys(extra);},get songs(){return Object.keys(tunes);},get muted(){return muted;}};
 })();

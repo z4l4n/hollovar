@@ -1,16 +1,68 @@
 <!doctype html>
 <html lang="hu">
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#030406">
 <title>Hollóvár • Vajda Studios</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#030406;height:100dvh;display:grid;place-items:center;overflow:hidden}
-canvas{display:block;width:min(100vw,177.77778dvh);height:auto;outline:none;cursor:default;user-select:none;touch-action:none}
+html{--w:100vw;--h:100vh;--left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px);--bottom:env(safe-area-inset-bottom,0px);background:#030406}
+@supports(height:100dvh){html{--h:100dvh}}
+body{margin:0;overflow:hidden;overscroll-behavior:none}
+main{position:fixed;left:0;top:0;width:var(--w);height:var(--h);display:grid;place-items:center;overflow:hidden;transform-origin:0 0}
+canvas{display:block;width:min(var(--w),calc(var(--h)*1.7777778));height:auto;outline:none;cursor:default}
+main,main *{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+
+/* A phone held upright gets the whole game on its side, so it also works with rotation locked. */
+@media(orientation:portrait){
+  html.touch{--w:100vh;--h:100vw;--left:env(safe-area-inset-top,0px);--right:env(safe-area-inset-bottom,0px);--bottom:env(safe-area-inset-left,0px)}
+  html.touch main{transform:translateX(100vw) rotate(90deg)}
+  @supports(height:100dvh){html.touch{--w:100dvh}}
+}
+
+/* Touch controls, see touch.js. --u is the size of the jump button. */
+.pad{display:none;--u:clamp(48px,calc(var(--h)*.19),92px);color:#efe9d9;font:600 11px Arial,sans-serif}
+.touch .pad{display:block}
+.pad>*{position:absolute;display:none;margin:0;padding:0}
+.pad button{width:calc(var(--u)*var(--s,1));height:calc(var(--u)*var(--s,1));border-radius:50%;border:1.5px solid #d3b480a6;background:#0b111a9e;color:#eadcc0;font:inherit;place-items:center;align-content:center;outline:none}
+.pad button::after{content:'';position:absolute;inset:-7px;border-radius:50%}
+.pad svg{width:46%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.pad span{display:none;pointer-events:none;line-height:1.1}
+.pad .down{background:#d3b480d9;color:#0b111a;border-color:#fff1cf}
+.pad .low{opacity:.4}
+.learn span{display:block}.learn .act svg{width:38%}
+[data-scene=play] .act,[data-scene=pause] .act{display:grid}
+[data-scene=pause] .act,[data-scene=pause] .ring{pointer-events:none}
+[data-scene=play] .zone{display:block;left:0;top:20%;bottom:0;width:46%}
+[data-scene=play] .ring,[data-scene=pause] .ring{display:grid}
+.ring{width:calc(var(--u)*1.9);height:calc(var(--u)*1.9);border-radius:50%;border:1.5px solid #d3b48070;background:#0b111a66;place-items:center;align-content:center;pointer-events:none;transform:translate(-50%,-50%);left:calc(var(--left) + var(--u)*1.3);top:calc(100% - var(--bottom) - var(--u)*1.2)}
+.ring::before,.ring::after{content:'';position:absolute;top:calc(50% - 6px);border:6px solid transparent}
+.ring::before{left:3px;border-right-color:#d3b480}.ring::after{right:3px;border-left-color:#d3b480}
+.knob{width:calc(var(--u)*.8);height:calc(var(--u)*.8);border-radius:50%;background:#d3b48059;border:1.5px solid #d3b480;pointer-events:none}
+.ring span{position:absolute;bottom:calc(100% + 5px);white-space:nowrap}
+.attack{--s:1.22;right:calc(var(--right) + var(--u)*.2);bottom:calc(var(--bottom) + var(--u)*.22);background:#5d1a2299!important}
+.jump{right:calc(var(--right) + var(--u)*1.6);bottom:calc(var(--bottom) + var(--u)*.14)}
+.dodge{--s:.86;right:calc(var(--right) + var(--u)*.12);bottom:calc(var(--bottom) + var(--u)*1.6)}
+.parry{--s:.86;right:calc(var(--right) + var(--u)*1.16);bottom:calc(var(--bottom) + var(--u)*1.34)}
+.potion{--s:.72;right:calc(var(--right) + var(--u)*.2);bottom:calc(var(--bottom) + var(--u)*2.62)}
+.pad .attack.down{background:#d3b480d9!important}
+.archer .parry{display:none!important}
+.potion b{position:absolute;right:-3px;top:-3px;min-width:19px;padding:2px 4px;border-radius:10px;background:#bf3f23;color:#fff;font-size:12px;line-height:15px;text-align:center;pointer-events:none}
+.pad .top{width:44px;height:44px;top:9px;right:calc(var(--right) + 12px)}
+[data-scene=play] .pause{display:grid}
+[data-scene=title] .sound,[data-scene=gift] .sound,[data-scene=pause] .sound,[data-scene=dead] .sound,[data-scene=won] .sound{display:grid}
+[data-scene=title] .full,[data-scene=pause] .full,[data-scene=dead] .full,[data-scene=won] .full{display:grid}
+.pad .full{right:calc(var(--right) + 66px)}
 </style>
-<canvas width="1600" height="900" aria-label="Hollóvár. Indítás az Enter billentyűvel. Az Esc megmutatja az irányítást."></canvas>
+<main>
+<canvas width="1600" height="900" aria-label="Hollóvár. Indítás az Enter billentyűvel vagy koppintással. Az Esc megmutatja az irányítást."></canvas>
+</main>
 <script src="sound.js"></script>
 <script src="game.js"></script>
+<script src="touch.js"></script>
 <script src="art.js"></script>
 <script src="temeto.js"></script>
 <script src="bucsu.js"></script>

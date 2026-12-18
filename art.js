@@ -380,6 +380,8 @@ function hud() {
   const p=hero;
   save();
   box(0,0,W,127,vertical(0,127,'#000812a8','transparent'));
+  save();
+  if(touch.on)ctx.scale(1.25,1.25);
   at(62,60);
   circle(0,0,30,'#0c1119',gold,1.3);
   circle(0,0,25,null,'#695742');
@@ -394,22 +396,24 @@ function hud() {
     jewel(w+4,6,3);restore();
   }
   label(Math.ceil(p.hp)+' / '+p.max,105,30,13,ivory,1,'Georgia','left');
-  label('E   ·   Gyógyital   × '+p.potions,101,103,15,gold,.5,'Georgia','left');
-  label(zones[stage].toUpperCase(),1230,44,17,ivory,3,'Georgia','right');
-  label('ESC   Szünet'+(audio.muted?'      M   Néma':''),1230,74,13,gold,1,'Arial','right');
+  if(!touch.on)label('E   ·   Gyógyital   × '+p.potions,101,103,15,gold,.5,'Georgia','left');
+  restore();
+  label(zones[stage].toUpperCase(),touch.on?1150:1230,44,touch.on?21:17,ivory,3,'Georgia','right');
+  if(!touch.on)label('ESC   Szünet'+(audio.muted?'      M   Néma':''),1230,74,13,gold,1,'Arial','right');
   if(p.slow>0){
     label('BULLET TIME',640,46,19,'#c7ffdc',4);
     box(537,67,206,5,'#102319');box(539,68,202*p.slow/slowDuration,3,'#87ffc0');
   }
   if(stage===0&&p.x<665){
     box(0,H-122,W,122,vertical(598,122,'transparent','#03060cdd'));
-    label('A D   Futás     SPACE   Ugrás     '+(archer?'J   Lövés előre':'J   Vágás     Q   Hárítás')+'     SHIFT   Kitérés     E   Gyógyítás',640,669,17,ivory,1,'Arial');
+    if(touch.on)label('Húzd a bal hüvelykujjad a futáshoz',640,669,23,ivory,1,'Arial');
+    else label('A D   Futás     SPACE   Ugrás     '+(archer?'J   Lövés előre':'J   Vágás     Q   Hárítás')+'     SHIFT   Kitérés     E   Gyógyítás',640,669,17,ivory,1,'Arial');
   }else if(cleared&&stage<finalStage){
     label('Lépj a fénybe   ›',640,633,26,ivory,2);
   }else if(stage===1&&p.x<2290) {
-    label('Ugorj át a vagonok között!     SPACE',640,645,19,ivory,1);
+    label('Ugorj át a vagonok között!'+(touch.on?'':'     SPACE'),640,645,touch.on?23:19,ivory,1);
   }else if(lands[stage]?.hint&&p.x<gates[stage-1]+330){
-    label(lands[stage].hint,640,645,19,ivory,1);
+    label(lands[stage].hint,640,645,touch.on?23:19,ivory,1);
   }
   const boss=enemies.find(e=>e.boss&&e.active);
   if(p.perfect>0)label(p.parried?'HÁRÍTÁS':'TÖKÉLETES KITÉRÉS',640,153,20,gold,3);
@@ -432,20 +436,29 @@ function hud() {
   restore();
 }
 function roleChoice(){
-  label('1   KARDOS',538,619,16,archer?'#8a949e':gold,2,'Arial');
-  label('2   ÍJÁSZ',742,619,16,archer?gold:'#8a949e',2,'Arial');
+  const size=touch.on?25:16,[left,right]=touch.on?[515,765]:[538,742];
+  label(touch.on?'KARDOS':'1   KARDOS',left,619,size,archer?'#8a949e':gold,2,'Arial');
+  label(touch.on?'ÍJÁSZ':'2   ÍJÁSZ',right,619,size,archer?gold:'#8a949e',2,'Arial');
   jewel(640,617,4);
-  const x=archer?742:538;
-  line(x-47,638,x+47,638,gold);
+  const x=archer?right:left,w=touch.on?62:47;
+  line(x-w,638,x+w,638,gold);
+}
+// The buttons carry their names during a pause, so only the gestures need words.
+function touchHelp(mid){
+  const rows=[['Bal hüvelykujj oldalra','Futás'],['Bal hüvelykujj lefelé','Leugrás a pallóról'],['Ugrás nyomva tartva','Magasabb ugrás'],
+    archer?['Lövés nyomva tartva','Folyamatos lövés']:['Három gyors vágás','Erősebb harmadik csapás']];
+  rows.forEach(([move,act],i)=>{label(move,620,265+i*52,24,gold,0,'Georgia','right');label(act,660,265+i*52,24,ivory,0,'Georgia','left');});
+  label('KOPPINTS A FOLYTATÁSHOZ',mid,540,25,gold,3,'Arial');
 }
 function menu() {
   const mid=640;
   if(scene==='title'){
     box(0,428,W,292,vertical(428,292,'transparent','#030610a6','#03060af2'));
     save();ctx.shadowBlur=15;ctx.shadowColor='#030710';
-    label('HOLLÓVÁR',mid,551,77,ivory,14);
+    label('HOLLÓVÁR',mid,touch.on?536:551,77,ivory,14);
     roleChoice();
-    label('ENTER   /   KEZDÉS',mid,682,16,'#e9d8b8',4,'Arial');
+    if(touch.on)label('KOPPINTS A KEZDÉSHEZ',mid,686,22,'#e9d8b8',3,'Arial');
+    else label('ENTER   /   KEZDÉS',mid,682,16,'#e9d8b8',4,'Arial');
     restore();return;
   }
   if(scene==='intro'||scene==='play')return;
@@ -460,13 +473,15 @@ function menu() {
       at(x,300);circle(0,0,26,null,gold);ctx.rotate(gifts.findIndex(g=>g[3]===type)*pi/6);
       jewel(0,0,12);jewel(0,0,7,ink);jewel(0,0,3);restore();
       label(name,x,368,27,lit?ivory:gold,1);
-      label(a,x,419,17);label(b,x,444,17);
-      label(String(i+1),x,517,17,gold);
+      if(touch.on){label(a,x,419,22);label(b,x,449,22);}
+      else{label(a,x,419,17);label(b,x,444,17);label(String(i+1),x,517,17,gold);}
     });
-    label('A  /  D    Választás          ENTER    Elfogadás',mid,599,16,'#eee1ce',1,'Arial');
-    label('A kapun átlépve 25 életerőt visszanyersz.',mid,647,16,gold);
+    if(touch.on)label('Koppints arra, amelyiket kéred.',mid,562,24,'#eee1ce',1,'Arial');
+    else label('A  /  D    Választás          ENTER    Elfogadás',mid,599,16,'#eee1ce',1,'Arial');
+    label('A kapun átlépve 25 életerőt visszanyersz.',mid,touch.on?618:647,touch.on?21:16,gold);
   } else if(scene==='pause'){
     label('SZÜNET',mid,137,47,ivory,9);ornament(mid,196,157);
+    if(touch.on){touchHelp(mid);return;}
     const rows=[['A  /  D','Futás'],['Space','Ugrás'],['J  /  Bal kattintás','Támadás'],['Shift  /  Jobb kattintás','Kitérés'],['E','Gyógyital'],['M',audio.muted?'Hang be':'Hang ki'],['F','Teljes képernyő']];
     rows[1][0]='Space  /  W  /  ↑';
     rows.splice(3,0,['S  /  ↓','Leugrás a felső pallóról']);
@@ -479,8 +494,8 @@ function menu() {
     ornament(mid,289,198);
     label('Legyőzött ellenfelek   '+kills+'       /       Rekord   '+record,mid,350,23);
     label('Összegyűjtött lelkek   '+souls+'       ·       Kezdő életerő   +'+rank()*5,mid,408,20,gold);
-    label(rank()===10?'Elérted a legmagasabb szintet.':'Minden harmadik lélek után 5 életerővel erősebben térsz vissza.',mid,458,17);
-    label('ENTER    ÚJ MENET',mid,571,16,ivory,3,'Arial');
+    label(rank()===10?'Elérted a legmagasabb szintet.':'Minden harmadik lélek után 5 életerővel erősebben térsz vissza.',mid,458,touch.on?20:17);
+    label(touch.on?'KOPPINTS AZ ÚJ MENETHEZ':'ENTER    ÚJ MENET',mid,touch.on?540:571,touch.on?25:16,ivory,3,'Arial');
     roleChoice();
   }
 }
@@ -590,6 +605,7 @@ let lastFrame;
 function frame(now) {
   let dt=lastFrame?Math.min(.075,(now-lastFrame)*.001):0;
   lastFrame=now;
+  touch.sync(dt);
   const dj=scene==='play'&&enemies.find(e=>e.kind==='bboy'&&e.active);
   const boss=enemies.find(e=>e.boss&&e.active),tune=scene==='play'&&(foes[boss?.kind]?.tune||lands[stage]?.tune);
   audio.update(boss&&scene==='play',warning>0,dj?dj.high?2:1:tune||0);
