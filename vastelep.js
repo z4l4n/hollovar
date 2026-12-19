@@ -3,7 +3,14 @@
 const land=8,begin=()=>gates[land-1];
 const rust=['#8d4a2a','#5c6b70','#7a6a3a','#6e2f2a','#3f5a52'];
 const u=e=>e.wind?clamp(1-e.timer/e.wind,0,1):1;
-const face=e=>{e.dir=Math.sign(hero.x-e.x)||1;};
+const face=(e,foe=hero)=>{e.dir=Math.sign(foe.x-e.x)||1;};
+const standing=()=>ally&&ally.ai!=='down';
+// Cutsu faints at zero and comes back with a fresh drag.
+function hurtAlly(amount){
+  if(!standing())return;
+  ally.hp=Math.max(0,ally.hp-amount);audio.fx('hit');burst(ally.x,ground-62,'#9dffbf',14,170);
+  if(!ally.hp){ally.vx=0;setAi(ally,'down',10);}
+}
 lands[land]={
   rain:false,joint:700,hint:'Nem minden hűtő hűtő.',
   enter(left,right){
@@ -15,7 +22,7 @@ lands[land]={
   tick(dt){
     if(leaf&&Math.abs(hero.x-leaf.x)<44&&Math.abs(hero.y-60-leaf.y)<72){
       burst(leaf.x,leaf.y,'#80ffad',40,190);audio.fx('summon');
-      ally=Object.assign(enemy(clamp(hero.x-hero.dir*90,begin()+70,gates[stage]-70),'cucu'),{active:true,age:0,puff:0});
+      ally=Object.assign(enemy(clamp(hero.x-hero.dir*90,begin()+70,gates[stage]-70),'cutsu'),{active:true,age:0,puff:0,hp:110,max:110});
       setAi(ally,'toke',1.5);leaf=null;
     }
     if(ally)help(ally,dt);
@@ -23,12 +30,13 @@ lands[land]={
   sky,floor,back,front
 };
 
-// Cucu fights for the hero: a drag, a dying fish, another drag.
+// Cutsu fights for the hero: a drag, a dying fish, another drag.
 function help(a,dt){
   const boss=enemies.find(e=>e.kind==='chuvee');
   a.age+=dt;a.timer-=dt;a.vx=0;a.puff=Math.max(0,a.puff-dt);
   a.drag=a.ai==='toke'?Math.min(1,u(a)*5,(1-u(a))*5):0;
   if(a.ai==='toke'&&a.timer<=0){a.puff=1.2;setAi(a,'idle',0);}
+  else if(a.ai==='down'){a.hp=a.max*u(a);if(a.timer<=0){a.hp=a.max;setAi(a,'toke',1.5,'smoke');}}
   else if(a.ai==='idle'&&boss){
     const dx=boss.x-a.x;a.dir=Math.sign(dx)||1;
     if(Math.abs(dx)>170){a.vx=a.dir*215;a.x+=a.vx*dt;a.walk+=dt*9;}
@@ -124,10 +132,11 @@ function fridge(e,h,lunge,dead){
 
 // ChuVee. Knives from the pocket, grenades for those who keep away, a stab for those who do not.
 const say=(e,text)=>{e.say=text;e.said=time;};
-function knife(e,vy=0){
-  shots.push({x:e.x+e.dir*46,y:ground-76,vx:e.dir*640,vy,life:1.7,age:0,knife:true,
+function knife(e,foe){
+  shots.push({x:e.x+e.dir*46,y:ground-76,vx:e.dir*640,vy:0,life:1.7,age:0,knife:true,
     tick(s,dt){
       s.x+=s.vx*dt;s.y+=s.vy*dt;
+      if(foe===ally&&standing()&&Math.abs(ally.x-s.x)<30){hurtAlly(22);s.life=0;return;}
       if(Math.abs(hero.x-s.x)<27&&s.y>hero.y-108&&s.y<hero.y){damageHero(s,21);if(!hero.dash){s.life=0;burst(s.x,s.y,'#dfe9ee',8);}}
     },
     draw(s){
@@ -144,6 +153,7 @@ function grenade(e,to){
       if(s.life>0)return;
       audio.fx('boom');shake=13;flash=Math.max(flash,.18);
       burst(s.x,ground-30,'#ff9a3a',46,420);burst(s.x,ground-20,'#5b5148',30,260);
+      if(ally&&Math.abs(ally.x-s.x)<112)hurtAlly(34);
       if(Math.abs(hero.x-s.x)<112&&ground-hero.y<125)damageHero({x:s.x,age:1},32);
     },
     draw(s){
@@ -170,13 +180,15 @@ function bottle(e){
 }
 const calm=['knife','knife','nade','taunt'],mad=['flurry','nade','knife','flurry','nade','taunt'];
 function strike(e,what){
-  e.move=what;e.left=what==='flurry'?3:1;
+  e.blows=(e.blows||0)+1;e.move=what;e.left=what==='flurry'?3:1;
   if(what==='taunt'){say(e,'Fuckoff ciga!');setAi(e,'taunt',1.5,'bark');return;}
   e.hit=false;e.range=what==='stab'?135:0;setAi(e,'wind',what==='stab'?.56:what==='nade'?.78:.6,what==='stab'?'warn':'pocket');
 }
 foes.chuvee={name:'CHUVEE',boss:true,hp:1500,scale:1.15,body:[40,148],sight:660,waits:true,steady:true,still:true,tune:'junk',fallTime:3,
   tick(e,dt){
-    const dx=hero.x-e.x,dist=Math.abs(dx);
+    // Every third blow is meant for Cutsu.
+    if(e.ai==='idle')e.foe=standing()&&(e.blows||0)%3===2?ally:hero;
+    const foe=e.foe===ally&&standing()?ally:hero,dist=Math.abs(foe.x-e.x);
     if(!e.started){e.started=true;e.n=0;face(e);say(e,'Mi a faszt keresel itt?');setAi(e,'taunt',1.9,'bark');return;}
     if(!e.greeted){if(!e.tossed&&e.timer<=1){e.tossed=true;bottle(e);}if(e.timer<=0){e.greeted=true;say(e,'Hadzsime!');setAi(e,'taunt',1.1,'bark');}return;}
     if(!e.called&&e.hp<=e.max*.7){
@@ -186,25 +198,26 @@ foes.chuvee={name:'CHUVEE',boss:true,hp:1500,scale:1.15,body:[40,148],sight:660,
       leaf={x:x<l?hero.x+300:x>r?hero.x-300:x,y:ground-92};audio.fx('holy');
     }
     if(e.ai==='idle'){
-      face(e);
+      face(e,foe);
       if(!e.mad&&e.hp<=e.max/2){e.mad=true;e.n=0;say(e,'HADZSIME!');setAi(e,'taunt',1.1,'bark');return;}
       if(dist>430){roam(e,e.dir*(e.mad?190:140),dt);e.walk+=dt*8;return;}
       if(dist<120&&e.last!=='stab'){strike(e,e.last='stab');return;}
       const list=e.mad?mad:calm;strike(e,e.last=list[e.n++%list.length]);
     }else if(e.ai==='wind'){
-      if(e.timer>.2)face(e);
+      if(e.timer>.2)face(e,foe);
       if(e.timer<=0){
         setAi(e,e.move==='stab'?'swing':'throw',.26);
         if(e.move==='stab')audio.fx('cut');
-        else if(e.move==='nade'){grenade(e,hero.x);if(e.mad)grenade(e,hero.x+hero.vx*.6+(hero.vx?0:e.dir*-170));}
-        else knife(e);
+        else if(e.move==='nade'){grenade(e,foe.x);if(e.mad)grenade(e,foe.x+foe.vx*.6+(foe.vx?0:e.dir*-170));}
+        else knife(e,foe);
       }
     }else if(e.ai==='swing'){
       roam(e,e.dir*170,dt);
+      if(!e.hit&&foe===ally&&(ally.x-e.x)*e.dir>-30&&dist<135){e.hit=true;hurtAlly(28);}
       if(!e.hit&&inReach(e,118,90)){e.hit=true;damageHero(e,26);}
       if(e.timer<=0)setAi(e,'rest',e.mad?.5:.75);
     }else if(e.ai==='throw'&&e.timer<=0){
-      if(--e.left>0){face(e);setAi(e,'wind',.3);}else setAi(e,'rest',e.mad?.6:.85);
+      if(--e.left>0){face(e,foe);setAi(e,'wind',.3);}else setAi(e,'rest',e.mad?.6:.85);
     }else if(e.timer<=0)setAi(e,'idle',0);
   },
   onFall(e){shots=[];leaf=null;e=fallen.at(-1);say(e,'Fuckoff... ciga...');},
@@ -329,7 +342,7 @@ function back(){
   if(see(60,330)){
     for(const x of [40,290]){box(left+x,ground-250,13,250,'#2b1c16');line(left+x+3,ground-250,left+x+3,ground,'#7d4a30',2);}
     shape('M'+(left+22)+' '+(ground-256)+'h300v62h-300Z','#6d2f1f',ink,4);
-    label('CHUVEE VASTELEP',left+172,ground-233,25,'#f3dfb2',1);label('Vas · Színesfém · Pofon',left+172,ground-208,15,'#e5b56c',1);
+    label('VASTELEP',left+172,ground-233,29,'#f3dfb2',1);label('Vas · Színesfém · Pofon',left+172,ground-208,15,'#e5b56c',1);
   }
   for(const x of [760,1430,2140])if(see(x,80))for(let i=0;i<4;i++){circle(left+x+(i%2)*4,ground-12-i*17,1,ink);shape('M'+(left+x-32)+' '+(ground-1-i*17)+'q-7 -8 0 -16h64q7 8 0 16Z','#17171b','#3d3d44',2);}
   for(const x of [620,1250,1900])if(see(x,140)){
@@ -339,10 +352,15 @@ function back(){
 }
 function front(){
   if(ally){
-    at(ally.x,ground,ally.dir,1);glow(0,-60,105,'#37e07a30');cucu(ally,ally.ai==='wind'?u(ally):0);
+    at(ally.x,ground,ally.dir,1);const down=ally.ai==='down';glow(0,-60,105,down?'#37e07a14':'#37e07a30');
+    if(down){at(38,-16);ctx.rotate(-1.5);}
+    cutsu(ally,ally.ai==='wind'?u(ally):0);
+    if(down)restore();
     if(ally.puff)headSmoke(34,-124,8,90,17);restore();
-    label('CUCU',ally.x,ground-(ally.ai==='flop'?112:150),16,'#9dffbf',2,'Arial');
-    if(ally.age<1.6){at(camX,camY);ctx.globalAlpha=clamp((1.6-ally.age)*3,0,1);inked('JÖN A CUCU!',640,200,46,['#ffffff','#a9ffc6','#2fbf62'],'#06280f');restore();}
+    const top=ground-(ally.ai==='flop'||down?112:156);
+    label('CUTSU',ally.x,top,16,down?'#8fa396':'#9dffbf',2,'Arial');
+    box(ally.x-37,top+6,74,9,'#07120bd0');box(ally.x-35,top+8,70*clamp(ally.hp/ally.max,0,1),5,down?'#8fa396':'#4be884');
+    if(ally.age<1.6){at(camX,camY);ctx.globalAlpha=clamp((1.6-ally.age)*3,0,1);inked('JÖN CUTSU!',640,200,46,['#ffffff','#a9ffc6','#2fbf62'],'#06280f');restore();}
   }
   if(!leaf)return;
   at(leaf.x,leaf.y+5*sin(time*3));glow(0,0,96,'#3eff85a8');circle(0,0,42,null,'#7effb2a8',2);
@@ -352,7 +370,7 @@ function front(){
     shape('M0 0L-5 -9L-4 -10L-7 -17L-5 -18L-6 -25L0 -38L6 -25L5 -18L7 -17L4 -10L5 -9Z','#46e07c','#0d5a2a',1.6);line(0,-2,0,-30,'#0f6d33',1.2);restore();
   }
   line(0,8,0,25,'#2fae5c',3);restore();
-  at(camX,camY);label('Vedd fel a kenderlevelet: segít a cucu!',640,200,touch.on?26:21,'#b6ffd0',1);restore();
+  at(camX,camY);label('Vedd fel a kenderlevelet: segít Cutsu!',640,200,touch.on?26:21,'#b6ffd0',1);restore();
 }
 if(typeof Image!=='undefined'){sky.image=new Image();sky.image.src='egbolt.png';}
 

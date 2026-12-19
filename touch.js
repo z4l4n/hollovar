@@ -151,7 +151,7 @@ const touch=(()=>{
     if(!on)return;
     if(scene==='play')steer();
     pace.add(dt);
-    show('learn',scene==='pause'||stage===0&&hero.x<900,v=>pad.classList.toggle('learn',v));
+    show('learn',scene==='pause'||scene==='play',v=>pad.classList.toggle('learn',v));
     show('archer',archer,v=>{
       pad.classList.toggle('archer',v);
       attack.firstChild.outerHTML=icon(v?'bow':'sword');

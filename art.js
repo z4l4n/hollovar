@@ -404,10 +404,14 @@ function hud() {
     label('BULLET TIME',640,46,19,'#c7ffdc',4);
     box(537,67,206,5,'#102319');box(539,68,202*p.slow/slowDuration,3,'#87ffc0');
   }
-  if(stage===0&&p.x<665){
+  if(!touch.on){
+    // The controls stay along the bottom edge all the time.
+    box(0,H-44,W,44,vertical(H-44,44,'transparent','#03060cd8'));
+    label('A D   Futás     SPACE   Ugrás     '+(archer?'J   Lövés':'J   Vágás     Q   Hárítás')+'     SHIFT   Kitérés     E   Gyógyítás     S   Leugrás',640,H-12,16,'#e6dcc4',1,'Arial');
+  }
+  if(stage===0&&p.x<665&&touch.on){
     box(0,H-122,W,122,vertical(598,122,'transparent','#03060cdd'));
-    if(touch.on)label('Húzd a bal hüvelykujjad a futáshoz',640,669,23,ivory,1,'Arial');
-    else label('A D   Futás     SPACE   Ugrás     '+(archer?'J   Lövés előre':'J   Vágás     Q   Hárítás')+'     SHIFT   Kitérés     E   Gyógyítás',640,669,17,ivory,1,'Arial');
+    label('Húzd a bal hüvelykujjad a futáshoz',640,669,23,ivory,1,'Arial');
   }else if(cleared&&stage<finalStage){
     label('Lépj a fénybe   ›',640,633,26,ivory,2);
   }else if(stage===1&&p.x<2290) {
@@ -579,6 +583,7 @@ function draw(){
   for(const cloud of clouds)smokeCloud(cloud);
   for(const s of shots)s.draw(s);
   land?.front?.();
+  if(farewell)goodbye(farewell);
   for(const m of motes){
     ctx.globalAlpha=Math.max(0,m.life/m.ttl);
     line(m.x,m.y,m.x-m.vx*.028,m.y-m.vy*.028,m.color,m.size);
@@ -795,7 +800,7 @@ function creature(e){
     box(e.x-32,barY,64,5,ink);box(e.x-31,barY+1,62*e.hp/e.max,3,'#c55945');
   }
 }
-const creatures={crow,smoker,crawler,granny,bike,jeep,cucu,beaver,tata,bboy,novice};
+const creatures={crow,smoker,crawler,granny,bike,jeep,cutsu,beaver,tata,bboy,novice};
 function tata(e,h){
   const firing=e.ai==='blast',turned=e.ai==='wind'||firing;
   const lift=firing?1:Math.min(1,h*1.5);
@@ -863,7 +868,7 @@ function tata(e,h){
   if(turned)glow(-55,-71,25+35*lift,'#ceff5899');
   restore();
 }
-function cucu(e,h){
+function cutsu(e,h){
   const flop=e.ai==='flop',rise=e.ai==='rest'?clamp((e.timer-.62)/.42,0,1):0;
   const u=flop?clamp(1-e.timer/flopDuration,0,1):0;
   const down=flop?1:rise||h**3,beat=u*6*pi;
@@ -898,7 +903,7 @@ function cucu(e,h){
   line(-33,9,34,10,'#0e2429',5);
   at(3,-21,e.dir,1);
   ctx.font='bold 22px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillStyle='#fff0c7';ctx.fillText('cucu',0,0);restore();
+  ctx.fillStyle='#fff0c7';ctx.fillText('cutsu',0,0);restore();
   at(3,-69);ctx.rotate(flop?.18*sin(beat):.07);
   shape('M-24 -6Q-25 -27 3 -26Q23 -23 24 -3Q37 17 10 23Q-23 27 -24 -6Z','#e7a075','#251826',2);
   circle(-20,4,6,'#cf825d');circle(22,6,3,'#bd6555');
@@ -944,6 +949,15 @@ function jointSmoke(x,y,bob,speed){
   restore();
 }
 // Bold lettering with a dark outline, readable on any background without a box.
+// Cutsu lies there, takes a drag and makes his promise.
+function goodbye(e){
+  const t=farewellTime-e.life,fade=clamp(e.life*2,0,1),k=Math.min(1,t*3)**2;
+  at(e.x,e.y,e.dir,1);ctx.globalAlpha=fade;at(38*k,-16*k);ctx.rotate(-1.5*k);cutsu(e,0);restore();restore();
+  if(t<.35)return;
+  const p=1+.3*Math.exp(-(t-.35)*13),size=touch.on?34:28,tone=['#ffffff','#c9ffdc','#4fd98a'];
+  at(clamp(e.x,camX+330,camX+W-330),e.y-168,p,p);ctx.globalAlpha=fade;
+  inked('GG bástya, inkább helpelek',0,-size*1.25,size,tone,'#06280f');inked('legközelebb neked🙂',0,0,size,tone,'#06280f');restore();
+}
 function inked(text,x,y,size,colors,edge='#04122e'){
   ctx.font='bold '+size+'px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.letterSpacing='2px';ctx.lineJoin='round';

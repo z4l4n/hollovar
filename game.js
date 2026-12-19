@@ -13,8 +13,11 @@ const zones=['Külső várfal','A kísértetvonat','A várkonyha','A holtak híd
 const finalStage=zones.length-1,priestStage=7;
 const slowDuration=5;
 let joint=null,tub=null,radio=null,candle=null;
-// The leaf calls Cucu, who then fights at the hero's side.
+// The leaf calls Cutsu, who then fights at the hero's side.
 let leaf=null,ally=null;
+// Beaten as an enemy, Cutsu says goodbye and promises to help.
+let farewell=null;
+const farewellTime=5;
 // Stages and enemies from their own files. lands is keyed by stage number, foes by enemy kind.
 const lands={},foes={};
 // Things thrown by those enemies: {x,y,vx,vy,life,age,tick(shot,dt),draw(shot)}.
@@ -51,7 +54,7 @@ function state(s) {
 }
 function reset() {
   stage=0;kills=0;camX=camY=red=shake=flash=freeze=0;
-  combo=0;lastCut=-1;motes=[];trainDist=0;clouds=[];shots=[];arrows=[];fallen=[];warning=0;
+  combo=0;lastCut=-1;motes=[];trainDist=0;clouds=[];shots=[];arrows=[];fallen=[];farewell=null;warning=0;
   hero={x:438,y:plank,vx:0,vy:0,dir:1,walk:0,grounded:true,coyote:.1,hp:100+rank()*5,max:100+rank()*5,
     stamina:100,wait:0,inv:0,stun:0,dash:0,cut:0,recover:0,heal:0,potions:3,power:28,regen:33,cost:25,
     bowAngle:0,land:0,parry:0,guardWait:0,perfect:0,pickup:0,paint:0,crit:0,slow:0,leech:0,pace:1,thorns:0,wings:false,airJump:false,phoenix:false,reborn:0,medicine:48,blessings:[],hit:new Set()};
@@ -61,7 +64,7 @@ function reset() {
 }
 function enemy(x,kind) {
   const own=foes[kind],boss=own?!!own.boss:['tata','novice','bboy'].includes(kind), heavy=kind==='heavy';
-  const max=own?own.hp:({tata:300,novice:490,bboy:290,heavy:101,cucu:128,beaver:184,smoker:83,granny:152,jeep:140,bike:90})[kind]||61;
+  const max=own?own.hp:({tata:300,novice:490,bboy:290,heavy:101,cutsu:128,beaver:184,smoker:83,granny:152,jeep:140,bike:90})[kind]||61;
   return {x,y:ground,kind,boss,heavy,max,hp:max,dir:-1,walk:0,vy:0,vx:0,ai:'idle',timer:0,
     wind:0,range:0,hit:false,stun:0,blink:0,active:false,phase:0,intro:kind==='novice',scale:own?own.scale||1:kind==='novice'?1.6:kind==='bboy'?1.2:boss?1.83:heavy?1.21:1,
     turn:rand(1.7,3.8),home:x};
@@ -90,7 +93,7 @@ function spawn(){
     });
     enemies[2].x=3240+rand(-20,20);
   }
-  if(stage===2)enemies=['granny','cucu',pick(['smoker','crow']),'granny',pick(['heavy','shade']),'tata'].map((k,i)=>enemy(left+385+i*306+rand(-25,25),k));
+  if(stage===2)enemies=['granny','cutsu',pick(['smoker','crow']),'granny',pick(['heavy','shade']),'tata'].map((k,i)=>enemy(left+385+i*306+rand(-25,25),k));
   if(stage===3){
     enemies=['bike','crow','jeep',pick(['smoker','shade']),'bike'].map((k,i)=>enemy(left+1100+i*419+rand(-40,40),k));
     enemies.unshift(enemy(left+408,'beaver'));
@@ -172,7 +175,8 @@ function hitEnemy(e,dir=hero.dir,critical=combo===3) {
   if(e.hp>0)return;
   if(e.kind==='tata')clouds=[];
   const life=foes[e.kind]?.fallTime||.47;
-  fallen.push({...e,dir:foes[e.kind]?.fallTime?e.dir:dir,life,active:false,ai:'idle',blink:0});
+  if(e.kind==='cutsu')farewell={...e,ai:'down',life:farewellTime};
+  else fallen.push({...e,dir:foes[e.kind]?.fallTime?e.dir:dir,life,active:false,ai:'idle',blink:0});
   foes[e.kind]?.onFall?.(e);
   burst(e.x,e.y-62,'#131322',55,245);
   burst(e.x,e.y-50,'#bee9f3',27);
@@ -338,7 +342,7 @@ function tickBeaver(e,dt){
     }
   }else if(e.ai==='rest'&&e.timer<=0)e.ai='idle';
 }
-function tickCucu(e,dt){
+function tickCutsu(e,dt){
   const dx=hero.x-e.x;
   if(e.ai==='idle'){
     e.dir=Math.sign(dx)||1;
@@ -556,7 +560,7 @@ function tickEnemy(e,dt) {
   if(e.kind==='tata'){tickTata(e,dt);return;}
   if(e.kind==='novice'){tickNovice(e,dt);return;}
   if(e.kind==='bboy'){tickBboy(e,dt);return;}
-  if(e.kind==='cucu'){tickCucu(e,dt);return;}
+  if(e.kind==='cutsu'){tickCutsu(e,dt);return;}
   if(e.kind==='beaver'){tickBeaver(e,dt);return;}
   if(vehicle){tickVehicle(e,dt);return;}
   if(e.ai==='idle'){
@@ -599,7 +603,7 @@ function choose(i) {
   if(type==='phoenix')p.phoenix=true;
   if(type==='boots')p.pace=1.15;
   p.hp=Math.min(p.max,p.hp+25);p.stamina=100;
-  arrows=[];clouds=[];shots=[];fallen=[];stage++;p.x=gates[stage-1]+54;p.y=ground;p.vx=p.vy=p.dash=p.cut=0;p.grounded=true;
+  arrows=[];clouds=[];shots=[];fallen=[];farewell=null;stage++;p.x=gates[stage-1]+54;p.y=ground;p.vx=p.vy=p.dash=p.cut=0;p.grounded=true;
   p.lastSafe=p.x;spawn();state('play');audio.fx('heal');
 }
 function tick(dt){
@@ -618,6 +622,7 @@ function tick(dt){
   for(const m of motes){m.x+=m.vx*worldDt;m.y+=m.vy*worldDt;m.vy+=470*worldDt;m.life-=worldDt;}
   motes=motes.filter(m=>m.life>0);
   if(scene!=='play')return;
+  if(farewell&&(farewell.life-=worldDt)<=0)farewell=null;
   fallen=fallen.filter(e=>(e.life-=worldDt)>0);
   if(stage===1){
     const ties=Math.floor(trainDist/180);
