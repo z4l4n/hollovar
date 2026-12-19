@@ -11,13 +11,10 @@ let scene='logo', elapsed=0, time=0, stage, camX=0,camY=0,shake=0,flash=0,red=0,
 let hero, enemies=[], motes=[], choices=[], selected=0, gates=[], cleared=false, gateTime=0;
 let nextStorm=7, attackBuffer=0, jumpBuffer=0, dodgeBuffer=0, combo=0, lastCut=-1;
 let kills=0, deaths=0, best=null, awakenings=0;
-// Places to rest: one where the stage begins, and one at the gate once everybody is beaten.
-// The last one touched is where the hero wakes up after death.
-let graces=[], grace=null;
 // What does not come back on this stage: beaten bosses and collected potions.
 let slain=new Set(), taken=new Set();
-const zones=['Külső várfal','A kísértetvonat','A várkonyha','A holtak hídja','Az iskola','A sajtpince','A harangtorony','A vastelep'];
-const finalStage=zones.length-1,priestStage=6;
+const zones=['Külső várfal','A kísértetvonat','A várkonyha','A holtak hídja','Varjúváros','Az iskola','A sajtpince','A harangtorony','A vastelep'];
+const finalStage=zones.length-1,priestStage=7;
 const slowDuration=5;
 let joint=null,tub=null,radio=null,candle=null;
 // The leaf calls Cutsu, who then fights at the hero's side.
@@ -40,6 +37,12 @@ const roofs=[[2030,2450],[2570,2900],[3035,3790]];
 const onRoof=x=>roofs.find(([l,r])=>x>=l&&x<=r);
 let trainDist=0,clouds=[];
 let archer=false,arrows=[],fallen=[];
+// Looks only. Drawn by hos.js.
+const heads=['Kőfej','Hagymafej','Napfej'];
+let head=0;
+// The bow is a weapon for the middle distance, and from its far end it only scratches.
+const bowRange=440,bowClose=240;
+const bowForce=flown=>1-.45*clamp((flown-bowClose)/(bowRange-bowClose),0,1);
 let ledges=[];
 const gifts=[
  ['Vérhold','Minden elesett ellenfél után','15 életerőt nyersz.','leech'],
@@ -55,10 +58,10 @@ const gifts=[
 ];
 try {
   const save=JSON.parse(localStorage.getItem('hollovar.v1')||'{}');
-  best=save.best??null;awakenings=+save.awakenings||0;
+  best=save.best??null;awakenings=+save.awakenings||0;head=clamp(save.head|0,0,heads.length-1);
 } catch {}
 function saveRun() {
-  try{localStorage.setItem('hollovar.v1',JSON.stringify({best,awakenings}));}catch{}
+  try{localStorage.setItem('hollovar.v1',JSON.stringify({best,awakenings,head}));}catch{}
 }
 // Everything that follows from the gifts and the weapon.
 function build(){
@@ -84,35 +87,31 @@ function reset() {
     stamina:100,wait:0,inv:0,stun:0,dash:0,cut:0,recover:0,heal:0,potions:3,power:28,regen:33,cost:25,
     bowAngle:0,land:0,parry:0,guardWait:0,perfect:0,pickup:0,paint:0,crit:0,slow:0,leech:0,pace:1,thorns:0,wings:false,airJump:false,phoenix:false,reborn:0,medicine:48,blessings:[],hit:new Set()};
   build();
-  gates=[2030,3790,5900,8840,11840,13940,15470,18170];
+  gates=[2030,3790,5900,8840,9840,12840,14940,16470,19170];
   spawn();
 }
 // Full health and flasks, and everybody but the bosses is back. A finished stage stays empty.
 function rest(){
-  const p=hero,kept={slain,taken,done:cleared,graces,grace};
+  const p=hero,kept={slain,taken},done=cleared;
   Object.assign(p,{hp:p.max,stamina:p.full,potions:Math.max(p.potions,p.flasks),paint:0,crit:0,slow:0,stun:0,inv:0,heal:0,smoke:0,perfect:0,reborn:0,burn:0,flat:0,cut:0,dash:0,recover:0,parry:0});
   spawn();
-  ({slain,taken,graces,grace}=kept);cleared=kept.done;
+  ({slain,taken}=kept);cleared=done;
   ledges.forEach((l,i)=>{if(taken.has(i))l.potion=false;});
   enemies=cleared?[]:enemies.filter(e=>!slain.has(e.id));
 }
-// Nobody may catch their breath in the middle of a fight.
-function canRest(){
-  return scene==='play'&&!(cleared&&stage===finalStage)&&hero.grounded&&!hero.dash&&!hero.stun&&graces.some(g=>g.lit&&Math.abs(g.x-hero.x)<58&&Math.abs(g.y-hero.y)<30)&&!enemies.some(e=>e.active);
-}
-function sitDown(){
-  grace=graces.find(g=>Math.abs(g.x-hero.x)<58);
-  wipeFight();rest();hero.rested=time;audio.fx('rest');
-}
-// Back to the last grace with all the gifts.
+// Where the hero enters the current stage.
+const doorstep=()=>stage?gates[stage-1]+54:438;
+// Back to the start of the stage with all the gifts.
 function retry(){
-  wipe();build();rest();
-  Object.assign(hero,{x:grace.x+46,y:grace.y,vx:0,vy:0,dir:1,grounded:true,coyote:.1,lastSafe:grace.x+46});
-  if(grace.y===ground){camX=clamp(hero.x-460,0,gates[stage]-925);camY=ground-528;}
+  const x=doorstep();
+  wipe();build();
+  Object.assign(hero,{x,y:stage?ground:plank,dash:0,vx:0,vy:0,dir:1,grounded:true,coyote:.1,lastSafe:x});
+  rest();
+  if(stage&&!lands[stage]?.drive){camX=clamp(hero.x-460,0,gates[stage]-925);camY=ground-528;}
 }
 function enemy(x,kind) {
   const own=foes[kind],boss=own?!!own.boss:['tata','novice','bboy'].includes(kind), heavy=kind==='heavy';
-  const max=Math.round((1+.045*stage)*(own?own.hp:({tata:300,novice:490,bboy:290,heavy:101,cutsu:128,beaver:184,smoker:83,granny:152,jeep:140,bike:90})[kind]||61));
+  const max=Math.round((1+.05*stage)*(own?own.hp:({tata:300,novice:490,bboy:290,heavy:101,cutsu:128,beaver:184,smoker:83,granny:152,jeep:140,bike:90})[kind]||61));
   return {x,y:ground,kind,boss,heavy,max,hp:max,dir:-1,walk:0,vy:0,vx:0,ai:'idle',timer:0,
     wind:0,range:0,hit:false,stun:0,blink:0,active:false,phase:0,intro:kind==='novice',scale:own?own.scale||1:kind==='novice'?1.6:kind==='bboy'?1.2:boss?1.83:heavy?1.21:1,
     turn:rand(1.7,3.8),home:x};
@@ -144,8 +143,6 @@ function spawn(){
   if(land)enemies=land.enter(left,gates[stage]);
   enemies.forEach((e,i)=>{e.home=e.x;e.id=i;});
   slain=new Set();taken=new Set();
-  graces=[stage?{x:left+100,y:ground}:{x:330,y:plank}];
-  grace=graces[0];grace.lit=true;
 }
 // A wooden shelf to jump on. The potion, if any, waits in the middle.
 // A firm one cannot be knocked down, only the hero off it.
@@ -176,6 +173,7 @@ function inReach(e,reach,height,behind=20){
   const dx=(hero.x-e.x)*e.dir;
   return dx>-behind&&dx<reach&&ground-hero.y<height;
 }
+function wear(i){head=i;saveRun();begin();}
 function begin() {reset();openingLeft=openingTime;state('play');audio.start();}
 function spend(n) {
   hero.stamina-=n;hero.wait=.55;
@@ -187,7 +185,7 @@ function burst(x,y,color,n,strength=220) {
   }
 }
 // The deeper into the castle, the harder everybody hits.
-const harm=n=>Math.round(n*(1.2+.04*stage));
+const harm=n=>Math.round(n*(1.22+.045*stage));
 function damageHero(e,amount) {
   const p=hero;
   amount=harm(amount);
@@ -222,10 +220,10 @@ function damageHero(e,amount) {
     deaths++;state('dead');audio.fx('dead');
   }
 }
-function hitEnemy(e,dir=hero.dir,critical=combo===3) {
+function hitEnemy(e,dir=hero.dir,critical=combo===3,force=1) {
   const p=hero;
   e.active=true;
-  if(foes[e.kind]?.blocks?.(e,dir))return;
+  if(foes[e.kind]?.blocks?.(e,dir,force))return;
   if(e.ai==='toke'){
     burst(e.x-dir*20,e.y-90,'#dfeadf',12,120);audio.fx('holy');return;
   }
@@ -233,7 +231,7 @@ function hitEnemy(e,dir=hero.dir,critical=combo===3) {
     // Nothing can hurt him before the fight begins.
     burst(e.x-dir*24,e.y-96,'#ffe19a',12,150);audio.fx('holy');return;
   }
-  e.hp=Math.max(0,e.hp-p.power*(critical?1.6:1));e.blink=.14;
+  e.hp=Math.max(0,e.hp-p.power*force*(critical?1.6:1));e.blink=.14;
   const planted=e.kind==='beaver'&&e.ai!=='idle'||foes[e.kind]?.steady;
   if(!e.boss&&!planted&&(!e.heavy||e.ai==='idle')&&e.ai!=='flop')e.stun=.15;
   if(!planted)e.x=clamp(e.x+dir*(e.boss?4:17),535,gates[stage]-28);
@@ -251,21 +249,21 @@ function defeat(e,dir){
   foes[e.kind]?.onFall?.(e);
   burst(e.x,e.y-62,'#131322',55,245);
   burst(e.x,e.y-50,'#bee9f3',27);
-  // A beaten boss leaves a potion behind, because there is no grace before the gate.
+  // A beaten boss leaves a potion behind, so there is something to drink before the gate.
   if(e.boss){slain.add(e.id);p.potions++;}
   kills++;
   p.hp=Math.min(p.max,p.hp+p.leech);
 }
 // Pick the closest visible opponent once at release. Arrows never steer in flight.
 function shotAngle(p){
-  let distance=820,angle=0;
+  let distance=bowRange,angle=0;
   for(const e of enemies){
     if(!e.hp||foes[e.kind]?.hidden?.(e))continue;
     const dx=(e.x-p.x)*p.dir;
     if(dx<0||dx>distance||e.x<camX||e.x>camX+W||e.y-camY>H+30)continue;
     const y=e.y-(foes[e.kind]?foes[e.kind].body[1]*.55:e.ai==='flop'?30:e.kind==='beaver'?48:66*e.scale);
     const dy=y-(p.y-66);
-    if(Math.hypot(dx,dy)>820)continue;
+    if(Math.hypot(dx,dy)>bowRange)continue;
     distance=dx;
     const lead=dx+e.vx*p.dir*dx/980*(p.slow>0?1/3:1);
     angle=Math.atan2(dy,Math.max(1,lead));
@@ -297,10 +295,10 @@ function tickPlayer(dt) {
       if(movement)p.dir=movement;
       dodgeBuffer=0;p.dash=.32;p.inv=.37;p.cut=0;p.recover=.38;
       spend(p.cost);audio.fx('dash');
-    } else if(archer&&(attackBuffer>0||held)&&!p.recover&&p.stamina>=13){
+    } else if(archer&&(attackBuffer>0||held)&&!p.recover&&p.stamina>=16){
       const vx=Math.cos(p.bowAngle)*p.dir,vy=Math.sin(p.bowAngle);
-      arrows.push({x:p.x,y:p.y-66,vx:vx*980,vy:vy*980,life:.84});
-      p.cut=.22;p.recover=.43;attackBuffer=0;spend(13);audio.fx('bow');
+      arrows.push({x:p.x,y:p.y-66,vx:vx*980,vy:vy*980,flown:0,life:bowRange/980+.03});
+      p.cut=.22;p.recover=.43;attackBuffer=0;spend(16);audio.fx('bow');
     } else if(!archer&&(attackBuffer>0||held)&&!p.recover&&p.stamina>=18){
       combo=time-lastCut<.85?combo%3+1:1;
       p.hit.clear();p.cut=.34;p.recover=combo===3?.56:.4;
@@ -353,7 +351,7 @@ function tickPlayer(dt) {
     }
   }
   for(const a of arrows){
-    a.x+=a.vx*dt;a.y+=a.vy*dt;a.life-=dt;
+    a.x+=a.vx*dt;a.y+=a.vy*dt;a.flown+=980*dt;a.life-=dt;
     if(a.y>=ground){a.life=0;burst(a.x,a.y,'#dab986',4,64);continue;}
     for(const e of enemies){
       const low=e.ai==='flop';
@@ -361,7 +359,7 @@ function tickPlayer(dt) {
       if(body&&foes[e.kind].hidden?.(e))continue;
       if(e.hp>0&&Math.abs(e.x-a.x)<(body?body[0]:low?63:e.kind==='jeep'?102:26*e.scale)&&
         a.y>e.y-(body?body[1]:low?55:119*e.scale)&&a.y<e.y){
-        hitEnemy(e,Math.sign(a.vx),false);a.life=0;break;
+        hitEnemy(e,Math.sign(a.vx),false,bowForce(a.flown));a.life=0;break;
       }
     }
   }
@@ -631,8 +629,6 @@ function tickEnemy(e,dt) {
   // These bosses wait for the others to fall, unless the hero hits them first.
   const waits=own?.waits?.call?own.waits(e):(own?.waits||['bboy','tata'].includes(e.kind))&&enemies.some(o=>o!==e);
   if(!e.active&&waits)return;
-  // Nobody attacks a hero who just woke up at a grace.
-  if(!e.active&&grace&&Math.abs(hero.x-grace.x)<60)return;
   e.blink=Math.max(0,e.blink-dt);e.vx=0;
   const vehicle=e.kind==='bike'||e.kind==='jeep';
   if(!e.active&&!e.boss&&!vehicle&&!own?.still){
@@ -642,7 +638,8 @@ function tickEnemy(e,dt) {
     }
     e.vx=e.dir*18;e.x+=e.vx*dt;e.walk+=dt*1.35;
   }
-  if(!e.active&&dist<(own?.sight||(e.boss?730:vehicle?640:e.kind==='smoker'?460:385))&&hero.y>ground-190){
+  // Nobody attacks a hero who just arrived and has not moved yet.
+  if(!e.active&&Math.abs(hero.x-doorstep())>=60&&dist<(own?.sight||(e.boss?730:vehicle?640:e.kind==='smoker'?460:385))&&hero.y>ground-190){
     e.active=true;
   }
   if(!e.active)return;
@@ -709,7 +706,21 @@ function choose(i) {
   p.potions=Math.max(p.potions,p.flasks);
   wipeFight();stage++;p.x=gates[stage-1]+54;p.y=ground;p.vx=p.vy=p.dash=p.cut=p.burn=p.flat=0;p.grounded=true;
   p.lastSafe=p.x;spawn();
+  if(lands[stage-1]?.drive){camX=hero.x-460;camY=ground-528;}
   state('play');audio.fx('heal');
+}
+function offerGifts(){
+  const pool=gifts.filter(g=>!hero.blessings.includes(g[3]));
+  choices=Array.from({length:3},()=>pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  selected=0;state('gift');
+}
+// A stage seen from above, behind the wheel. Its own file moves everything, hero included.
+function drive(dt){
+  lands[stage].tick(dt);
+  if(scene!=='play')return;
+  enemies=enemies.filter(e=>e.hp>0);
+  if(!cleared&&!enemies.length){cleared=true;audio.fx('gate');}
+  if(cleared&&(gateTime+=dt)>3)offerGifts();
 }
 function tick(dt){
   // Keep the hero, input buffer and camera on the real clock.
@@ -727,6 +738,7 @@ function tick(dt){
   for(const m of motes){m.x+=m.vx*worldDt;m.y+=m.vy*worldDt;m.vy+=470*worldDt;m.life-=worldDt;}
   motes=motes.filter(m=>m.life>0);
   if(scene!=='play')return;
+  if(lands[stage]?.drive){drive(dt);return;}
   if(farewell&&(farewell.life-=worldDt)<=0)farewell=null;
   fallen=fallen.filter(e=>(e.life-=worldDt)>0);
   if(stage===1){
@@ -754,19 +766,15 @@ function tick(dt){
   shots=shots.filter(s=>s.life>0);
   lands[stage]?.tick?.(worldDt);
   if(scene!=='play')return;
-  for(const g of graces)if(!g.lit&&Math.abs(hero.x-g.x)<46&&Math.abs(hero.y-g.y)<90){g.lit=true;g.found=time;grace=g;audio.fx('grace');}
   if(!cleared&&!enemies.length){
     cleared=true;audio.fx('gate');
-    if(stage<finalStage)graces.push({x:gates[stage]-250,y:ground});
-    else{awakenings++;best=best==null?deaths:Math.min(best,deaths);saveRun();}
+    if(stage===finalStage){awakenings++;best=best==null?deaths:Math.min(best,deaths);saveRun();}
   }
   if(cleared) {
     gateTime+=dt;
     if(stage===finalStage&&gateTime>1.55)state('won');
     else if(stage<finalStage&&hero.x>gates[stage]-122&&gateTime>.4) {
-      const pool=gifts.filter(g=>!hero.blessings.includes(g[3]));
-      choices=Array.from({length:3},()=>pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
-      selected=0;state('gift');
+      offerGifts();
     }
   }
   const lead=clamp(hero.vx*.17,-58,58);
@@ -786,7 +794,15 @@ function action(k) {
     archer=['KeyD','ArrowRight','Digit2'].includes(k);return;
   }
   if(scene==='logo'&&ok){audio.start();state('title');return;}
-  if(scene==='title'&&ok){begin();return;}
+  if(scene==='title'&&ok){selected=head;state('heads');return;}
+  if(scene==='heads'){
+    if(k==='KeyA'||k==='ArrowLeft')selected=(selected+2)%3;
+    if(k==='KeyD'||k==='ArrowRight')selected=(selected+1)%3;
+    if(/^Digit[1-3]$/.test(k))wear(+k.at(-1)-1);
+    else if(ok)wear(selected);
+    else if(k==='Escape')state('title');
+    return;
+  }
   if(scene==='pause'&&(k==='Escape'||ok)){state('play');return;}
   if(scene==='gift'){
     if(k==='KeyA'||k==='ArrowLeft')selected=(selected+2)%3;
@@ -801,6 +817,7 @@ function action(k) {
   }
   if(scene!=='play')return;
   if(k==='Escape'){state('pause');return;}
+  if(lands[stage]?.drive){lands[stage].press(k);return;}
   if(k==='KeyW'||k==='ArrowUp')jumpBuffer=.14;
   if(k==='KeyQ'&&!archer&&!hero.guardWait&&!hero.cut&&!hero.heal&&!hero.dash&&!hero.stun){
     hero.parry=.19;hero.guardWait=.65;hero.recover=.34;
@@ -808,7 +825,6 @@ function action(k) {
   if(k==='Space'||k==='KeyJ'||k==='Click')attackBuffer=.18;
   if(k.startsWith('Shift')||k==='KeyK'||k==='RightClick')dodgeBuffer=.14;
   if(k==='KeyE'&&lands[stage]?.use?.())return;
-  if(k==='KeyE'&&canRest()){sitDown();return;}
   if(k==='KeyE'&&hero.potions&&hero.hp<hero.max&&!hero.heal&&!hero.dash&&!hero.cut&&!hero.stun&&!hero.parry)hero.heal=.57;
 }
 function keyDown(code){keys.add(code);action(code);}
@@ -835,7 +851,7 @@ function cursor(e){
 const finger=e=>e.pointerType==='touch'||e.pointerType==='pen';
 canvas.addEventListener('pointermove',e=>{
   if(finger(e))return;
-  if(scene==='gift')selected=hovered(e)??selected;
+  if(scene==='gift'||scene==='heads')selected=hovered(e)??selected;
 });
 window.addEventListener('pointerup',()=>keys.delete('Fire'));
 canvas.addEventListener('pointerdown',e=>{
@@ -845,6 +861,7 @@ canvas.addEventListener('pointerdown',e=>{
     archer=m.x>=640;return;
   }
   if(scene==='play'&&e.button===0)keys.add('Fire');
+  if(scene==='heads'){const i=hovered(e);if(i!=null)wear(i);return;}
   if(scene==='gift'){const i=hovered(e);if(i!=null&&elapsed>giftLock)choose(i);return;}
   if(scene==='dead'&&m.y>660){action('KeyR');return;}
   action(e.button===2?'RightClick':'Click');

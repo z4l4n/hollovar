@@ -2,7 +2,7 @@
 // From half health on she stays on her feet and blows burning cherry brandy at them from afar.
 (()=>{
 const u=progress;
-foes.alinda={name:'ALINDA',boss:true,hp:215,body:[36,150],sight:560,waits:true,still:true,steady:true,tune:'bin',fallTime:1.5,
+foes.alinda={name:'ALINDA',boss:true,hp:290,body:[36,150],sight:560,waits:true,still:true,steady:true,tune:'bin',fallTime:1.5,
   hidden:e=>!e.active,
   blocks:(e,dir)=>['peek','drink'].includes(e.ai)&&shield(e,dir),
   tick(e,dt){
@@ -16,17 +16,17 @@ foes.alinda={name:'ALINDA',boss:true,hp:215,body:[36,150],sight:560,waits:true,s
     }else if(e.ai==='idle'){
       faceHero(e);
       e.n??=0;
-      if(dist>330||dist<150||e.walk>e.tired){e.tired=e.walk+9;next(e,dist);}
-      else{surge(e,e.dir*135,dt);e.walk+=dt*8;}
+      if(dist>300||dist<160||e.walk>e.tired){e.tired=e.walk+6;next(e,dist);}
+      else{surge(e,e.dir*215,dt);e.walk+=dt*13;}
     }else if(e.ai==='wind'){
       if(e.move==='swipe'&&e.timer>.15)faceHero(e);
       if(e.timer>0)return;
       e.hit=false;
-      if(e.move==='roll'){e.from=e.dir;setAi(e,'roll',1.9,'bin');}
-      else if(e.move==='blow'){e.left=3;blow(e);}
+      if(e.move==='roll'){e.back=false;setAi(e,'roll',1.9,'bin');}
+      else if(e.move==='blow'){e.left=4;blow(e);}
       else setAi(e,'swing',e.move==='breath'?1.15:.28,e.move==='breath'?'breath':'cut');
     }else if(e.ai==='roll'){
-      const v=405,x=e.x;
+      const v=e.back?540:490,x=e.x;
       surge(e,e.dir*v,dt);e.walk+=v*dt/31;
       e.beat=(e.beat||0)+dt;if(e.beat>.3){e.beat=0;audio.fx('bin');}
       // Like a steamroller: low enough to jump, and whoever stays is ironed flat.
@@ -34,21 +34,23 @@ foes.alinda={name:'ALINDA',boss:true,hp:215,body:[36,150],sight:560,waits:true,s
       const past=(hero.x-e.x)*e.dir<-230,wall=Math.abs(e.x-x)<v*dt*.5;
       if(past||wall||e.timer<=0){
         if(wall){shake=7;audio.fx('heavy');}
-        setAi(e,'rest',1.5,'lid');
+        // She turns on the spot and comes back once more.
+        if(!e.back){e.back=true;e.hit=false;faceHero(e);setAi(e,'roll',1.6,'scrape');}
+        else setAi(e,'rest',1.15,'lid');
       }
     }else if(e.ai==='swing'){
       if(e.move==='blow'){
-        if(e.timer<=0){if(--e.left)blow(e);else setAi(e,'rest',1.4);}
+        if(e.timer<=0){if(--e.left)blow(e);else setAi(e,'rest',1);}
       }else if(e.move==='breath'){
         const k=u(e);
         if(k<.8&&!e.hit&&inReach(e,90+190*Math.min(1,k*3),112))hurt(e,20);
-        if(e.ai==='swing'&&e.timer<=0)setAi(e,'rest',1.3);
+        if(e.ai==='swing'&&e.timer<=0)setAi(e,'rest',.95);
       }else{
-        if(dist>64)surge(e,e.dir*240,dt);
+        if(dist>64)surge(e,e.dir*330,dt);
         if(!e.hit&&inReach(e,122,118))hurt(e,15);
         if(e.ai==='swing'&&e.timer<=0){
-          if(!e.second){e.second=true;faceHero(e);e.range=130;setAi(e,'wind',.34);}
-          else setAi(e,'rest',.95);
+          if((e.second=(e.second||0)+1)<3){faceHero(e);e.range=130;setAi(e,'wind',e.second===2?.42:.24);}
+          else setAi(e,'rest',.8);
         }
       }
     }
@@ -58,13 +60,13 @@ foes.alinda={name:'ALINDA',boss:true,hp:215,body:[36,150],sight:560,waits:true,s
 };
 function next(e,dist){
   const move=dist>=150?(e.fire?'blow':'roll'):e.fire&&e.n%2===0?'breath':'swipe';
-  e.n++;e.move=move;e.second=false;e.range={roll:460,breath:280,blow:0}[move]??130;
-  setAi(e,'wind',{roll:.95,breath:.85,blow:.85}[move]||.55,{roll:'scrape',breath:'flame',blow:'flame'}[move]||'warn');
+  e.n++;e.move=move;e.second=0;e.range={roll:460,breath:280,blow:0}[move]??130;
+  setAi(e,'wind',{roll:.68,breath:.66,blow:.62}[move]||.42,{roll:'scrape',breath:'flame',blow:'flame'}[move]||'warn');
 }
 // A ball of burning brandy that sinks from her mouth to the ground. Low enough to jump, and a dodge goes through it.
 function blow(e){
-  faceHero(e);setAi(e,'swing',.62,'fireball');
-  shots.push({x:e.x+e.dir*70,y:ground-118,vx:e.dir*470,life:1.8,age:0,fire:true,
+  faceHero(e);setAi(e,'swing',.46,'fireball');
+  shots.push({x:e.x+e.dir*70,y:ground-118,vx:e.dir*530,life:1.8,age:0,fire:true,
     tick(s,dt){
       s.x+=s.vx*dt;s.y=ground-40-78*Math.exp(-s.age*6);
       if(Math.random()<dt*40)burst(s.x,s.y,Math.random()<.5?'#ff8a2e':'#ffd566',1,80);

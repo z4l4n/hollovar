@@ -1,6 +1,6 @@
-// Stage 6: the cheese cellar. Outlaw rats, a cheese that only pretends to sleep, then the mouse and its cat.
+// Stage 7: the cheese cellar. Outlaw rats, a cheese that only pretends to sleep, then the mouse and its cat.
 (()=>{
-const land=5,begin=()=>gates[land-1];
+const land=6,begin=()=>gates[land-1];
 lands[land]={
   rain:false,joint:655,hint:'Csitt! Itt még a sajt is résen van.',
   enter(left,right){

@@ -1,6 +1,6 @@
-// Stage 5: the school at midnight. Biting textbooks, its staff and pupils, Brown Jipo and the PE teacher.
+// Stage 6: the school at midnight. Biting textbooks, its staff and pupils, Brown Jipo, the Fuckos gyerek and the PE teacher.
 (()=>{
-const land=4,begin=()=>gates[land-1];
+const land=5,begin=()=>gates[land-1];
 const u=progress,ease=smooth,face=faceHero,shadow=groundShadow;
 // The gymnastic rings hang from the ceiling until the teacher tears them off.
 const ropeTop=ground-560,ropeLength=305,hangLength=ropeLength+170;
@@ -11,7 +11,7 @@ lands[land]={
   enter(left,right){
     rings={a:0,torn:0};
     shelf(left+250,left+420,92,true);shelf(left+545,left+715,174,true);
-    return [[480,'book'],[790,'csuzlis'],[1080,'jipo'],[1235,'szekreny'],[1400,'gondnok'],[1515,'csuzlis'],[1625,'szekreny'],[1750,'book'],[1880,'gondnok']]
+    return [[480,'book'],[790,'csuzlis'],[1080,'jipo'],[1235,'szekreny'],[1400,'gondnok'],[1515,'csuzlis'],[1625,'szekreny'],[1800,'fuckos']]
       .map(([x,kind])=>enemy(left+x,kind)).concat(enemy(right-420,'tanar'));
   },
   tick(dt){

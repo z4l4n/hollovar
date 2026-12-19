@@ -47,3 +47,15 @@ function legs(e,hip,w,c,sole,run=0,spread=13){
     limb([[i*5,hip],[x*.55+(run?11:3),hip*.48-lift*.55],[x,-lift-8]],w,c);shoe(x,-lift,sole,run&&lift>4?.5:0);
   }
 }
+// Dust and cracks of a heavy blow running along the floor.
+function drawWave(s){
+  const k=clamp(s.life*3,0,1),dir=Math.sign(s.vx);
+  at(s.x,ground,dir,1);ctx.globalAlpha=k;
+  glow(0,-10,46,'#ff9a4a70');
+  shape('M-46 2Q-22 -6 -12 -24Q4 -44 22 -34Q10 -30 12 -18Q22 -22 26 -12Q18 2 30 2Z',vertical(-44,46,'#ffe3ae','#d98a4a','#6b3a1c'),ink,2);
+  for(let i=0;i<4;i++)circle(-18-i*13,-8-10*Math.abs(sin(s.age*14+i)),5-i,'#b98a5c');
+  restore();
+}
+audio.extend(({noise,note})=>({fx:{
+  block(t){noise(1300,'bandpass',.5,.09,.001,t);note(150,.3,.12,.001,t,'triangle',90);}
+}}));

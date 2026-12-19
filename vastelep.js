@@ -1,6 +1,6 @@
-// Stage 8: the scrapyard. Skeletons in rusty wheels, bikers, a fridge that bites, Brown Jipo once more, and ChuVee with his pockets full.
+// Stage 9: the scrapyard. Skeletons in rusty wheels, bikers, a fridge that bites, Brown Jipo once more, and ChuVee with his pockets full.
 (()=>{
-const land=7,begin=()=>gates[land-1];
+const land=8,begin=()=>gates[land-1];
 const rust=['#8d4a2a','#5c6b70','#7a6a3a','#6e2f2a','#3f5a52'];
 const u=e=>e.wind?clamp(1-e.timer/e.wind,0,1):1;
 const face=(e,foe=hero)=>{e.dir=Math.sign(foe.x-e.x)||1;};

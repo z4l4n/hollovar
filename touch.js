@@ -45,7 +45,7 @@ const touch=(()=>{
     held.delete(node);node.classList.remove('down');keyUp(code);
   }
   const attack=button('attack','KeyJ','sword','Vágás');
-  button('jump','ArrowUp','jump','Ugrás');
+  const jump=button('jump','ArrowUp','jump','Ugrás');
   const dodge=button('dodge','ShiftLeft','dodge','Kitérés');
   button('parry','KeyQ','shield','Hárítás');
   const potion=button('potion','KeyE','flask','Ital'),count=add(potion,'b','');
@@ -99,16 +99,16 @@ const touch=(()=>{
   // Menus answer to a finished tap that also began in the same menu, so a thumb still fighting picks nothing.
   canvas.addEventListener('pointerdown',e=>{
     if(!finger(e))return;
-    const wait=scene==='dead'||scene==='won'?1100:scene==='gift'?giftLock*1000+50:250;
+    const wait=scene==='dead'||scene==='won'?1100:scene==='gift'?giftLock*1000+50:scene==='heads'?350:250;
     tapped=performance.now()-since>wait&&{...point(e),scene};
   });
   canvas.addEventListener('click',()=>{
     const at=tapped;tapped=null;
     if(!at||at.scene!==scene)return;
     const x=(at.x-canvas.offsetLeft)*W/canvas.offsetWidth,y=(at.y-canvas.offsetTop)*H/canvas.offsetHeight;
-    if(scene==='gift'){
+    if(scene==='gift'||scene==='heads'){
       const i=[0,1,2].find(i=>Math.abs(x-(317+i*323))<=158&&y>=225&&y<=550);
-      if(i!=null)choose(i);
+      if(i!=null)scene==='gift'?choose(i):wear(i);
     }else if(['title','dead','won'].includes(scene)&&y>572&&y<654&&Math.abs(x-640)<260)archer=x>=640;
     else if(scene==='dead'&&y>660)action('KeyR');
     else if(scene!=='play'){
@@ -153,15 +153,20 @@ const touch=(()=>{
     if(scene==='play')steer();
     pace.add(dt);
     show('learn',scene==='pause'||scene==='play',v=>pad.classList.toggle('learn',v));
-    show('archer',archer,v=>{
-      pad.classList.toggle('archer',v);
-      attack.firstChild.outerHTML=icon(v?'bow':'sword');
-      attack.lastChild.textContent=attack.ariaLabel=v?'Lövés':'Vágás';
+    // Behind the wheel the same buttons drive the car.
+    const driving=!!lands[stage]?.drive;
+    show('weapon',driving?'car':archer?'bow':'sword',v=>{
+      pad.classList.toggle('archer',v!=='sword');
+      attack.firstChild.outerHTML=icon({car:'sound',bow:'bow',sword:'sword'}[v]);
+      attack.lastChild.textContent=attack.ariaLabel={car:'Duda',bow:'Lövés',sword:'Vágás'}[v];
+      jump.lastChild.textContent=jump.ariaLabel=driving?'Gáz':'Ugrás';
+      dodge.lastChild.textContent=dodge.ariaLabel=driving?'Kézifék':'Kitérés';
+      ring.firstChild.textContent=driving?'Kormány':'Futás';
     });
     show('muted',audio.muted,v=>{sound.innerHTML=icon(v?'mute':'sound');});
-    show('sit',lands[stage]?.usable?.()||(canRest()?'Pihenés':'Ital'),v=>{potion.children[1].textContent=potion.ariaLabel=v;});
+    show('sit',lands[stage]?.usable?.()||(lands[stage]?.drive?'Szerelés':'Ital'),v=>{potion.children[1].textContent=potion.ariaLabel=v;});
     show('potions',hero.potions,v=>{count.textContent=v;potion.classList.toggle('low',!v);});
-    show('tired',hero.stamina<(archer?13:18),v=>attack.classList.toggle('low',v));
+    show('tired',hero.stamina<(driving?30:archer?16:18),v=>attack.classList.toggle('low',v));
     show('slow',hero.stamina<hero.cost,v=>dodge.classList.toggle('low',v));
   }
 

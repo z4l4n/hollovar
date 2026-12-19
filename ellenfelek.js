@@ -21,7 +21,12 @@ foes.dardas={hp:92,body:[28,124],sight:455,fallTime:.9,
       if(dist<118)start(e,'bash');
       else if(dist<250)start(e,['double','held','poke'][e.phase++%3]);
       else if(dist<430&&e.ran!==e.phase){e.ran=e.phase;start(e,'charge');}
-      else{surge(e,e.dir*105,dt);e.walk+=dt*6;}
+      else{
+        const from=e.x;surge(e,e.dir*105,dt);e.walk+=dt*6;
+        // At a gap he cannot come closer, so he lowers the shield now and then.
+        e.stuck=e.x===from?(e.stuck||0)+dt:0;
+        if(e.stuck>1.6){e.stuck=0;setAi(e,'rest',1.15);}
+      }
     }else if(e.ai==='wind'){
       if(e.move==='held'&&e.timer>.3)faceHero(e);
       if(e.timer<=0){e.hit=false;setAi(e,'swing',{charge:.8,held:.3,bash:.2}[e.move]||.24,e.move==='bash'?'block':'knife');}
@@ -77,15 +82,22 @@ function mop(e,move,wait){e.move=move;e.range=move==='jab'?188:168;setAi(e,'wind
 // The crow. Leaps on the hero from far away, then slashes like mad. The last blow of the fury comes late,
 // for those who have already rolled. Only after it, or after a leap into nothing, does it catch its breath.
 const leapTime=.56,furyBlows=4;
-foes.crow={hp:74,body:[38,94],sight:430,steady:true,fallTime:.7,
+foes.crow={hp:88,body:[38,94],sight:520,steady:true,fallTime:.7,
+  blocks(e,dir){
+    if(!archer||e.ai!=='idle'||e.guard===e.phase||dir===e.dir)return false;
+    burst(e.x-dir*36,e.y-64,'#dbe7f0',12,200);audio.fx('parry');
+    // Only once before each attack, so it can still be caught while it crouches.
+    e.guard=e.phase;e.quick=true;crouch(e);
+    return true;
+  },
   tick(e,dt){
     const dx=hero.x-e.x,dist=Math.abs(dx),high=ground-hero.y>70;
     if(e.ai==='idle'){
       faceHero(e);
-      if(high&&dist<430||dist>170&&dist<400&&e.leapt!==e.phase)crouch(e);
+      if(high&&dist<430||dist>170&&dist<480&&e.leapt!==e.phase)crouch(e);
       else if(dist<128){
         if(e.phase++%3===1)setAi(e,'hop',.34,'dash');else fury(e);
-      }else{surge(e,e.dir*215,dt);e.walk+=dt*7;}
+      }else{surge(e,e.dir*265,dt);e.walk+=dt*9;}
     }else if(e.ai==='hop'){
       const k=u(e);surge(e,-e.dir*560,dt);e.y=ground-150*k*(1-k);
       if(e.timer<=0){e.y=ground;faceHero(e);crouch(e);}
@@ -94,20 +106,22 @@ foes.crow={hp:74,body:[38,94],sight:430,steady:true,fallTime:.7,
       if(e.timer>0)return;
       e.hit=false;
       if(e.move==='leap'){
-        e.speed=clamp(hero.x+hero.vx*.2-e.x,-470,470)/leapTime;e.top=Math.max(150,ground-hero.y+60);setAi(e,'leap',leapTime,'dash');
+        e.speed=clamp(hero.x+hero.vx*.2-e.x,-520,520)/leapTime;e.top=Math.max(150,ground-hero.y+60);setAi(e,'leap',leapTime,'dash');
       }else setAi(e,'swing',.15,e.left===1?'granny':'cut');
     }else if(e.ai==='leap'){
       const k=u(e);surge(e,e.speed,dt);e.y=ground-4*e.top*k*(1-k);
       if(k>.5&&!e.hit&&Math.abs(hero.x-e.x)<62&&Math.abs(hero.y-e.y)<70){e.hit=true;damageHero(e,22);}
       if(e.timer>0)return;
       e.y=ground;shake=Math.max(shake,5);audio.fx('heavy');burst(e.x,ground-6,'#8d93a3',14,150);
-      if(dist<200&&!high)fury(e,.34);else setAi(e,'rest',.8);
+      if(dist<200&&!high)fury(e,.3);
+      else if(archer&&stage&&!e.again){e.again=true;e.quick=true;crouch(e);}
+      else{e.again=false;setAi(e,'rest',.7);}
     }else if(e.ai==='swing'){
       const last=e.left===1;
       if(dist>62)surge(e,e.dir*(last?620:380),dt);
       if(!e.hit&&inReach(e,112,88)){e.hit=true;damageHero(e,last?23:12);}
       if(e.ai!=='swing'||e.timer>0)return;
-      if(--e.left)setAi(e,'wind',e.left===1?.5:.17);else setAi(e,'rest',1.05);
+      if(--e.left)setAi(e,'wind',e.left===1?.5:.17);else{e.again=false;setAi(e,'rest',.85);}
     }else if(e.timer<=0)setAi(e,'idle',0);
   },
   draw(e,h){
@@ -125,10 +139,10 @@ foes.crow={hp:74,body:[38,94],sight:430,steady:true,fallTime:.7,
   },
   drawFall:(e,f)=>topple(e,f,foes.crow.draw)
 };
-// Every second crouch takes longer, so nobody can roll by heart.
+// Every second crouch takes longer, so nobody can roll by heart. After a parried arrow it is always quick.
 function crouch(e){
   e.leapt=e.phase;e.move='leap';e.range=0;e.crouches=(e.crouches||0)+1;
-  setAi(e,'wind',e.crouches%2?.46:.82,'warn');
+  setAi(e,'wind',e.quick?.36:e.crouches%2?.44:.8,'warn');e.quick=false;
 }
 function fury(e,wait=.48){e.move='fury';e.left=furyBlows;e.range=112;setAi(e,'wind',wait,'warn');}
 
