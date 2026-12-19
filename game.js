@@ -8,9 +8,15 @@ const keys=new Set();
 let scene='logo', elapsed=0, time=0, stage, camX=0,camY=0,shake=0,flash=0,red=0,freeze=0;
 let hero, enemies=[], motes=[], choices=[], selected=0, gates=[], cleared=false, gateTime=0;
 let nextStorm=7, attackBuffer=0, jumpBuffer=0, dodgeBuffer=0, combo=0, lastCut=-1;
-let kills=0, souls=0, record=0, awakenings=0;
-const zones=['Külső várfal','A kísértetvonat','A várkonyha','A holtak hídja','A régi temető','Az iskola','A sajtpince','A harangtorony','A vastelep'];
-const finalStage=zones.length-1,priestStage=7;
+let kills=0, deaths=0, best=null, awakenings=0;
+// Souls buy levels at a grace. Death drops them where the hero fell, and the next death destroys them.
+let souls=0, dropped=null;
+// Places to rest. The last one touched is where the hero wakes up after death.
+let graces=[], grace=null;
+// What does not come back on this stage: beaten bosses and collected potions.
+let slain=new Set(), taken=new Set();
+const zones=['Külső várfal','A kísértetvonat','A várkonyha','A holtak hídja','Az iskola','A sajtpince','A harangtorony','A vastelep'];
+const finalStage=zones.length-1,priestStage=6;
 const slowDuration=5;
 let joint=null,tub=null,radio=null,candle=null;
 // The leaf calls Cutsu, who then fights at the hero's side.
@@ -21,8 +27,6 @@ const farewellTime=5;
 // Seconds left of the opening title, which fades over the play scene.
 const openingTime=3.2;
 let openingLeft=0;
-// The state at the start of the current stage. Death returns here.
-let checkpoint=null;
 // What somebody shouts. The bubble is drawn by art.js.
 function say(e,text,length=1.5){e.say=text;e.said=time;e.sayFor=length;}
 // Stages and enemies from their own files. lands is keyed by stage number, foes by enemy kind.
@@ -32,7 +36,7 @@ let shots=[];
 const roofs=[[2030,2450],[2570,2900],[3035,3790]];
 const onRoof=x=>roofs.find(([l,r])=>x>=l&&x<=r);
 let trainDist=0,clouds=[];
-let archer=false,arrows=[],fallen=[],warning=0;
+let archer=false,arrows=[],fallen=[];
 let ledges=[];
 const gifts=[
  ['Vérhold','Minden elesett ellenfél után','15 életerőt nyersz.','leech'],
@@ -48,44 +52,82 @@ const gifts=[
 ];
 try {
   const save=JSON.parse(localStorage.getItem('hollovar.v1')||'{}');
-  souls=+save.souls||0;record=+save.record||0;awakenings=+save.awakenings||0;
+  best=save.best??null;awakenings=+save.awakenings||0;
 } catch {}
 function saveRun() {
-  try{localStorage.setItem('hollovar.v1',JSON.stringify({souls,record,awakenings}));}catch{}
+  try{localStorage.setItem('hollovar.v1',JSON.stringify({best,awakenings}));}catch{}
 }
-function rank(){return Math.min(10,Math.floor(souls/3));}
+// Each level adds one point to one of these.
+const stats=[
+  {id:'life',name:'Életerő',step:'+10 életerő',value:()=>hero.max},
+  {id:'breath',name:'Kitartás',step:'+9 állóképesség',value:()=>hero.full},
+  {id:'might',name:'Erő',step:'+6% sebzés',value:()=>Math.round(hero.power*10)/10},
+  {id:'cure',name:'Gyógyítás',step:'+8 gyógyulás',value:()=>hero.medicine}
+];
+const levelPrice=()=>130+120*(hero.level-1);
+// Everything that follows from the levels, the gifts and the weapon.
+function build(){
+  const p=hero,has=gift=>p.blessings.includes(gift);
+  p.max=100+10*p.stats.life+(has('heart')?40:0);
+  p.full=100+9*p.stats.breath;
+  p.power=(archer?22:28)*(1+.06*p.stats.might)*(has('power')?1.2:1);
+  p.medicine=48+8*p.stats.cure+(has('flask')?20:0);
+  p.flasks=has('flask')?5:3;
+}
+function levelUp(i){
+  if(souls<levelPrice()){audio.fx('warn');return false;}
+  const max=hero.max;
+  souls-=levelPrice();hero.level++;hero.stats[stats[i].id]++;build();
+  hero.hp+=hero.max-max;hero.stamina=hero.full;audio.fx('level');
+  return true;
+}
+const worth=e=>Math.round(e.max*(e.boss?2:1));
 function state(s) {
   keys.clear();
   scene=s;elapsed=0;
   attackBuffer=jumpBuffer=dodgeBuffer=0;
 }
-const strength=()=>(archer?22:28)*(hero.blessings.includes('power')?1.2:1);
+function wipeFight(){clouds=[];shots=[];arrows=[];fallen=[];farewell=null;}
 function wipe(){
   camX=camY=red=shake=flash=freeze=0;
-  combo=0;lastCut=-1;motes=[];trainDist=0;clouds=[];shots=[];arrows=[];fallen=[];farewell=null;warning=0;
+  combo=0;lastCut=-1;motes=[];trainDist=0;wipeFight();
 }
 function reset() {
-  stage=kills=0;wipe();
-  hero={x:438,y:plank,vx:0,vy:0,dir:1,walk:0,grounded:true,coyote:.1,hp:100+rank()*5,max:100+rank()*5,
+  stage=kills=deaths=souls=0;dropped=null;wipe();
+  hero={x:438,y:plank,vx:0,vy:0,dir:1,walk:0,grounded:true,coyote:.1,hp:100,max:100,full:100,level:1,stats:{life:0,breath:0,might:0,cure:0},flasks:3,gain:0,gained:0,burn:0,flat:0,
     stamina:100,wait:0,inv:0,stun:0,dash:0,cut:0,recover:0,heal:0,potions:3,power:28,regen:33,cost:25,
     bowAngle:0,land:0,parry:0,guardWait:0,perfect:0,pickup:0,paint:0,crit:0,slow:0,leech:0,pace:1,thorns:0,wings:false,airJump:false,phoenix:false,reborn:0,medicine:48,blessings:[],hit:new Set()};
-  hero.power=strength();
-  gates=[2030,3790,5900,8840,11100,13500,15600,17130,19830];
-  spawn();keep();
-}
-function keep(){checkpoint={stage,kills,hero:{...hero,blessings:[...hero.blessings]}};}
-// The same stage again with the gifts collected so far, full health and at least three potions.
-function retry(){
-  const c=checkpoint;
-  wipe();stage=c.stage;kills=c.kills;
-  hero={...c.hero,blessings:[...c.hero.blessings],hit:new Set(),hp:c.hero.max,stamina:100,potions:Math.max(3,c.hero.potions),paint:0,crit:0,slow:0,stun:0,inv:0,heal:0,perfect:0,reborn:0};
-  hero.power=strength();
-  if(stage){camX=Math.max(0,hero.x-460);camY=ground-528;}
+  build();
+  gates=[2030,3790,5900,8840,11840,13940,15470,18170];
   spawn();
+}
+// Full health and flasks, and everybody but the bosses is back. Those left behind need not be beaten again.
+function rest(){
+  const p=hero,kept={slain,taken,done:cleared,at:graces.indexOf(grace),lit:graces.map(g=>g.lit)};
+  Object.assign(p,{hp:p.max,stamina:p.full,potions:Math.max(p.potions,p.flasks),paint:0,crit:0,slow:0,stun:0,inv:0,heal:0,perfect:0,reborn:0,burn:0,flat:0,cut:0,dash:0,recover:0,parry:0});
+  spawn();
+  ({slain,taken}=kept);grace=graces[kept.at];graces.forEach((g,i)=>g.lit=kept.lit[i]);
+  ledges.forEach((l,i)=>{if(taken.has(i))l.potion=false;});
+  enemies=enemies.filter(e=>!slain.has(e.id));
+  for(const e of enemies)e.optional=kept.done||!e.boss&&e.home<grace.x;
+}
+// Nobody may catch their breath in the middle of a fight.
+function canRest(){
+  return scene==='play'&&!(cleared&&stage===finalStage)&&hero.grounded&&!hero.dash&&!hero.stun&&graces.some(g=>g.lit&&Math.abs(g.x-hero.x)<58&&Math.abs(g.y-hero.y)<30)&&!enemies.some(e=>e.active);
+}
+function sitDown(){
+  grace=graces.find(g=>Math.abs(g.x-hero.x)<58);
+  wipeFight();rest();selected=0;state('rest');audio.fx('rest');
+}
+// Back to the last grace with the gifts and levels, but without the souls.
+function retry(){
+  wipe();build();rest();
+  Object.assign(hero,{x:grace.x+46,y:grace.y,vx:0,vy:0,dir:1,grounded:true,coyote:.1,lastSafe:grace.x+46});
+  if(grace.y===ground){camX=clamp(hero.x-460,0,gates[stage]-925);camY=ground-528;}
 }
 function enemy(x,kind) {
   const own=foes[kind],boss=own?!!own.boss:['tata','novice','bboy'].includes(kind), heavy=kind==='heavy';
-  const max=own?own.hp:({tata:300,novice:490,bboy:290,heavy:101,cutsu:128,beaver:184,smoker:83,granny:152,jeep:140,bike:90})[kind]||61;
+  const max=Math.round((1+.08*stage)*(own?own.hp:({tata:300,novice:490,bboy:290,heavy:101,cutsu:128,beaver:184,smoker:83,granny:152,jeep:140,bike:90})[kind]||61));
   return {x,y:ground,kind,boss,heavy,max,hp:max,dir:-1,walk:0,vy:0,vx:0,ai:'idle',timer:0,
     wind:0,range:0,hit:false,stun:0,blink:0,active:false,phase:0,intro:kind==='novice',scale:own?own.scale||1:kind==='novice'?1.6:kind==='bboy'?1.2:boss?1.83:heavy?1.21:1,
     turn:rand(1.7,3.8),home:x};
@@ -99,37 +141,40 @@ function spawn(){
   joint={x:[1130,2760,5370,7170][stage]||left+(land?.joint||570),y:ground-177};
   const platforms=stage===0?[[1040,1210,98],[1325,1505,180]]:
     stage===2?[[4430,4610,96],[4740,4890,181],[5010,5170,245]]:[];
-  ledges=platforms.map(([left,right,height],i)=>({left,right,y:ground-height,potion:i===platforms.length-1}));
-  const kinds=stage===0?['smoker','crow','crawler']:['shade','crow',pick(['shade','heavy']),'heavy'];
+  ledges=platforms.map(([left,right,height],i)=>({id:i,left,right,y:ground-height,potion:i===platforms.length-1}));
+  const kinds=stage===0?['smoker','crow','alinda']:['shade','crow',pick(['shade','heavy']),'heavy'];
   enemies=stage===priestStage?[enemy(left+880,'novice')]:kinds.map((kind,i)=>enemy(left+560+i*310+rand(-54,54),kind));
   if(!stage){
-    enemies[0].x=970;enemies[1].x=1380;
-    Object.assign(enemies[2],{x:1830,boss:true,hp:205,max:205});
+    enemies[0].x=970;enemies[1].x=1380;enemies[2].x=1800;
   }
   if(stage===1){
-    enemies[3]=enemy(3535,'bboy');
+    enemies[1]=enemy(0,'dardas');enemies[3]=enemy(3535,'bboy');
     enemies.forEach((e,i)=>{
       e.roof=roofs[Math.min(i,2)];
       if(i<2)e.x=e.roof[1]-rand(70,105);
     });
     enemies[2].x=3240+rand(-20,20);
   }
-  if(stage===2)enemies=['granny','cutsu',pick(['smoker','crow']),'granny',pick(['heavy','shade']),'tata'].map((k,i)=>enemy(left+385+i*306+rand(-25,25),k));
-  if(stage===3){
-    enemies=['bike','crow','jeep',pick(['smoker','shade']),'bike'].map((k,i)=>enemy(left+1100+i*419+rand(-40,40),k));
-    enemies.unshift(enemy(left+408,'beaver'));
-  }
+  if(stage===2)enemies=['granny','cutsu','dardas','granny',pick(['heavy','shade']),'tata'].map((k,i)=>enemy(left+385+i*306+rand(-25,25),k));
   if(land)enemies=land.enter(left,gates[stage]);
-  for(const e of enemies)e.home=e.x;
+  enemies.forEach((e,i)=>{e.home=e.x;e.id=i;});
+  slain=new Set();taken=new Set();
+  const halfway=[1490,3095,left+1470][stage]||land?.grace&&left+land.grace;
+  graces=[stage?{x:left+100,y:ground}:{x:330,y:plank}];
+  if(halfway)graces.push({x:halfway,y:ground});
+  grace=graces[0];grace.lit=true;
 }
 // A wooden shelf to jump on. The potion, if any, waits in the middle.
-function shelf(left,right,height,potion=false){ledges.push({left,right,y:ground-height,potion});}
+function shelf(left,right,height,potion=false){ledges.push({id:ledges.length,left,right,y:ground-height,potion});}
+function takePotion(l){
+  l.potion=false;taken.add(l.id);hero.potions++;hero.pickup=1.1;audio.fx('heal');
+}
 // The shelf under the hero gives way when somebody rams its posts, so it is no hiding place.
 function ram(e,reach=45){
   const l=ledges.find(l=>hero.grounded&&hero.y===l.y&&hero.x>=l.left&&hero.x<=l.right);
   if(!l||e.x<l.left-reach||e.x>l.right+reach)return false;
   ledges=ledges.filter(k=>k!==l);hero.grounded=false;
-  if(l.potion){hero.potions++;hero.pickup=1.1;}
+  if(l.potion)takePotion(l);
   for(let x=l.left+15;x<l.right;x+=30)burst(x,l.y+6,'#987456',8,170);
   shake=10;audio.fx('crack');
   return true;
@@ -155,9 +200,13 @@ function burst(x,y,color,n,strength=220) {
     motes.push({x,y,vx:rand(-strength,strength),vy:rand(-strength*1.3,36),ttl,life:ttl,size:rand(.8,3.8),color});
   }
 }
+// The deeper into the castle, the harder everybody hits.
+const harm=n=>Math.round(n*(1.2+.09*stage));
 function damageHero(e,amount) {
   const p=hero;
-  if(scene!=='play')return;
+  amount=harm(amount);
+  // After the last blow of the game nothing can hurt any more.
+  if(scene!=='play'||cleared&&stage===finalStage)return;
   const parried=p.parry>0&&e.ai==='swing'&&(e.x-p.x)*p.dir>=-20;
   const evaded=p.dash>.19&&(e.ai||e.age!=null);
   if(parried||evaded){
@@ -166,7 +215,7 @@ function damageHero(e,amount) {
       e.ai='rest';e.timer=.54;e.stun=.48;
     }
     if(!p.perfect){
-      p.perfect=.42;p.parried=parried;p.wait=0;p.stamina=Math.min(100,p.stamina+(parried?20:p.cost));
+      p.perfect=.42;p.parried=parried;p.wait=0;p.stamina=Math.min(p.full,p.stamina+(parried?20:p.cost));
       burst(p.x,p.y-55,'#ffecb4',29,190);
       audio.fx(parried?'parry':'evade');freeze=.06;
     }
@@ -183,7 +232,11 @@ function damageHero(e,amount) {
     p.phoenix=false;p.hp=p.max*.5;p.inv=2;p.reborn=1.6;red=0;
     burst(p.x,p.y-55,'#ff9a3a',60,320);audio.fx('ignite');
   }
-  if(!p.hp){state('dead');audio.fx('dead');saveRun();}
+  if(!p.hp){
+    const x=stage===1&&!onRoof(p.x)?p.lastSafe:p.x;
+    dropped=souls?{x,y:p.y<=plank&&x<=edge?plank:ground,souls}:null;
+    souls=0;deaths++;state('dead');audio.fx('dead');
+  }
 }
 function hitEnemy(e,dir=hero.dir,critical=combo===3) {
   const p=hero;
@@ -211,17 +264,19 @@ function hitEnemy(e,dir=hero.dir,critical=combo===3) {
   foes[e.kind]?.onFall?.(e);
   burst(e.x,e.y-62,'#131322',55,245);
   burst(e.x,e.y-50,'#bee9f3',27);
-  kills++;souls++;record=Math.max(record,kills);saveRun();
+  if(e.boss)slain.add(e.id);
+  kills++;gainSouls(worth(e));
   p.hp=Math.min(p.max,p.hp+p.leech);
 }
+function gainSouls(n){souls+=n;hero.gained=hero.gain>0?hero.gained+n:n;hero.gain=1.8;}
 // Pick the closest visible opponent once at release. Arrows never steer in flight.
 function shotAngle(p){
   let distance=820,angle=0;
   for(const e of enemies){
-    if(!e.hp||e.kind==='crawler'&&!e.active||foes[e.kind]?.hidden?.(e))continue;
+    if(!e.hp||foes[e.kind]?.hidden?.(e))continue;
     const dx=(e.x-p.x)*p.dir;
     if(dx<0||dx>distance||e.x<camX||e.x>camX+W||e.y-camY>H+30)continue;
-    const y=e.y-(foes[e.kind]?foes[e.kind].body[1]*.55:e.kind==='crawler'||e.ai==='flop'?30:['crow','beaver'].includes(e.kind)?48:66*e.scale);
+    const y=e.y-(foes[e.kind]?foes[e.kind].body[1]*.55:e.ai==='flop'?30:['crow','beaver'].includes(e.kind)?48:66*e.scale);
     const dy=y-(p.y-66);
     if(Math.hypot(dx,dy)>820)continue;
     distance=dx;
@@ -232,7 +287,7 @@ function shotAngle(p){
 }
 function tickPlayer(dt) {
   const p=hero, movement=+(keys.has('KeyD')||keys.has('ArrowRight'))- +(keys.has('KeyA')||keys.has('ArrowLeft'));
-  for(const k of ['wait','stun','inv','cut','dash','recover','coyote','land','parry','guardWait','perfect','pickup','paint','reborn'])p[k]=Math.max(0,p[k]-dt);
+  for(const k of ['wait','stun','inv','cut','dash','recover','coyote','land','parry','guardWait','perfect','pickup','paint','reborn','gain','flat'])p[k]=Math.max(0,p[k]-dt);
   if(p.heal>0){
     p.heal=Math.max(0,p.heal-dt);
     if(!p.heal){
@@ -240,7 +295,14 @@ function tickPlayer(dt) {
       burst(p.x,p.y-55,'#ee9461',26,95);
     }
   }
-  if(!p.wait&&!p.dash)p.stamina=Math.min(100,p.stamina+p.regen*dt);
+  if(p.burn>0){
+    // Fire eats away at the hero, but never kills. Rolling puts it out.
+    p.burn=p.dash?0:Math.max(0,p.burn-dt);p.hp=Math.max(Math.min(p.hp,1),p.hp-4*dt);
+    if(Math.random()<dt*30)burst(p.x+rand(-16,16),p.y-rand(20,90),'#ff9a3a',1,60);
+  }
+  if(!p.wait&&!p.dash)p.stamina=Math.min(p.full,p.stamina+p.regen*dt);
+  // Both weapons go on while the attack is held down.
+  const held=['Space','KeyJ','Fire'].some(k=>keys.has(k));
   if(!p.stun&&!p.dash&&!p.heal&&!p.parry) {
     if((!p.cut||archer)&&movement)p.dir=movement;
     if(archer&&!p.cut)p.bowAngle=shotAngle(p);
@@ -248,11 +310,11 @@ function tickPlayer(dt) {
       if(movement)p.dir=movement;
       dodgeBuffer=0;p.dash=.32;p.inv=.37;p.cut=0;p.recover=.38;
       spend(p.cost);audio.fx('dash');
-    } else if(archer&&(attackBuffer>0||['Space','KeyJ','Fire'].some(k=>keys.has(k)))&&!p.recover&&p.stamina>=13){
+    } else if(archer&&(attackBuffer>0||held)&&!p.recover&&p.stamina>=13){
       const vx=Math.cos(p.bowAngle)*p.dir,vy=Math.sin(p.bowAngle);
       arrows.push({x:p.x,y:p.y-66,vx:vx*980,vy:vy*980,life:.84});
       p.cut=.22;p.recover=.43;attackBuffer=0;spend(13);audio.fx('bow');
-    } else if(!archer&&attackBuffer>0&&!p.recover&&p.stamina>=18){
+    } else if(!archer&&(attackBuffer>0||held)&&!p.recover&&p.stamina>=18){
       combo=time-lastCut<.85?combo%3+1:1;
       p.hit.clear();p.cut=.34;p.recover=combo===3?.56:.4;
       lastCut=time;attackBuffer=0;spend(18);audio.fx('cut');
@@ -286,8 +348,7 @@ function tickPlayer(dt) {
     if(roof)p.lastSafe=clamp(p.x,roof[0]+74,roof[1]-100);
     for(const ledge of ledges){
       if(ledge.potion&&floor===ledge.y&&Math.abs(p.x-(ledge.left+ledge.right)/2)<32){
-        ledge.potion=false;p.potions++;p.pickup=1.1;
-        audio.fx('heal');burst(p.x,p.y-40,'#ffb156',32,127);
+        takePotion(ledge);burst(p.x,p.y-40,'#ffb156',32,127);
       }
     }
   } else p.grounded=false;
@@ -299,7 +360,7 @@ function tickPlayer(dt) {
     for(const e of enemies) {
       const dx=(e.x-p.x)*p.dir;
       if(e.hp>0&&!p.hit.has(e)&&dx>=-26&&dx<142+e.scale*13&&e.y-p.y<e.scale*110){
-        if(e.kind==='crawler'&&!e.active||foes[e.kind]?.hidden?.(e))continue;
+        if(foes[e.kind]?.hidden?.(e))continue;
         p.hit.add(e);hitEnemy(e);
       }
     }
@@ -308,8 +369,7 @@ function tickPlayer(dt) {
     a.x+=a.vx*dt;a.y+=a.vy*dt;a.life-=dt;
     if(a.y>=ground){a.life=0;burst(a.x,a.y,'#dab986',4,64);continue;}
     for(const e of enemies){
-      const low=e.kind==='crawler'||e.ai==='flop';
-      if(low&&!e.active)continue;
+      const low=e.ai==='flop';
       const body=foes[e.kind]?.body;
       if(body&&foes[e.kind].hidden?.(e))continue;
       if(e.hp>0&&Math.abs(e.x-a.x)<(body?body[0]:low?63:e.kind==='jeep'?102:e.kind==='crow'?39:26*e.scale)&&
@@ -340,6 +400,23 @@ function tickVehicle(e,dt) {
   if(e.timer<0||e.x<left||e.x>right){
     e.ai='idle';e.x=clamp(e.x,left,right);
   }
+}
+// The second and third attacks of the common enemies punish rolling too early.
+const patterns={shade:['cut','held','double'],heavy:['cut','slam'],crow:['cut','dive'],smoker:['cut','double']};
+const windUp={held:1.2,dive:.62,slam:1.15};
+function surge(e,v,dt){
+  const [l,r]=e.roof?[e.roof[0]+40,e.roof[1]-40]:[stage?gates[stage-1]+60:560,gates[stage]-60];
+  e.vx=v;e.x=clamp(e.x+v*dt,l,r);
+}
+// A shock wave along the ground. Jump it or roll through.
+function wave(e,dir){
+  shots.push({x:e.x+dir*60,y:ground,vx:dir*330,vy:0,age:0,life:1.15,wave:true,
+    tick(s,dt){
+      s.x+=s.vx*dt;
+      if(e.roof&&(s.x<e.roof[0]+20||s.x>e.roof[1]-20))s.life=0;
+      if(!s.hit&&Math.abs(hero.x-s.x)<26&&ground-hero.y<36){s.hit=true;damageHero(s,20);}
+    },
+    draw:drawWave});
 }
 const flopDuration=1.08;
 const treeLength=313;
@@ -560,12 +637,17 @@ function releaseGas(e,second){
   burst(e.x+e.dir*56,ground-67,'#d0e65f',17,79);
   shake=second?4:7;audio.fx(second?'toot':'fart');
 }
+const reachOf=e=>({heavy:125,granny:135,crow:117,smoker:413})[e.kind]||102;
 function tickEnemy(e,dt) {
   const dx=hero.x-e.x, dist=Math.abs(dx), angry=e.boss&&e.hp<e.max*.5;
-  const crawl=e.kind==='crawler',own=foes[e.kind];
+  const own=foes[e.kind];
   // These bosses wait for the others to fall, unless the hero hits them first.
-  const waits=own?.waits?.call?own.waits(e):(crawl||own?.waits||['bboy','tata'].includes(e.kind))&&enemies.length>1;
+  const waits=own?.waits?.call?own.waits(e):(own?.waits||['bboy','tata'].includes(e.kind))&&enemies.some(o=>o!==e&&!o.optional);
   if(!e.active&&waits)return;
+  // Those who came back stay behind the grace, and nobody attacks a hero who just woke up there.
+  if(!e.active&&grace&&grace.lit&&(e.optional&&!cleared&&hero.x>grace.x-90||Math.abs(hero.x-grace.x)<60))return;
+  // A boss lets the hero reach the grace in front of him.
+  if(!e.active&&e.boss&&graces.some(g=>g.x<e.home&&g!==graces[0]&&hero.x<g.x+70))return;
   e.blink=Math.max(0,e.blink-dt);e.vx=0;
   const vehicle=e.kind==='bike'||e.kind==='jeep';
   if(!e.active&&!e.boss&&!vehicle&&!own?.still){
@@ -575,14 +657,7 @@ function tickEnemy(e,dt) {
     }
     e.vx=e.dir*18;e.x+=e.vx*dt;e.walk+=dt*1.35;
   }
-  if(!e.active&&dist<(own?.sight||crawl&&645||(e.boss?730:vehicle?640:e.kind==='smoker'?460:385))&&hero.y>ground-190){
-    if(crawl){
-      if(!warning){warning=1.6;audio.fx('scrape');}
-      const before=warning;
-      warning=Math.max(0,warning-dt);
-      if(before>.86&&warning<=.86){flash=.38;audio.fx('growl');}
-      if(warning>0)return;
-    }
+  if(!e.active&&dist<(own?.sight||(e.boss?730:vehicle?640:e.kind==='smoker'?460:385))&&hero.y>ground-190){
     e.active=true;
   }
   if(!e.active)return;
@@ -597,48 +672,63 @@ function tickEnemy(e,dt) {
   if(vehicle){tickVehicle(e,dt);return;}
   if(e.ai==='idle'){
     e.dir=Math.sign(dx)||1;
-    const reach=crawl?122:e.heavy?125:e.kind==='granny'?135:e.kind==='crow'?117:e.kind==='smoker'?413:102;
+    const reach=reachOf(e);
     if(dist>reach){
-      e.vx=e.dir*(crawl?(angry?258:184):e.heavy?76:109);
+      e.vx=e.dir*(e.heavy?76:109);
       e.x+=e.vx*dt;e.walk+=Math.abs(e.vx)*dt/34;
       if(e.roof)e.x=clamp(e.x,e.roof[0]+40,e.roof[1]-40);
     }else{
-      e.ai='wind';e.phase++;
-      e.range=reach+48;
-      e.wind=e.timer=crawl?(angry?.51:.78):e.kind==='granny'?1.03:e.kind==='smoker'?1.04:e.heavy?.92:.65;
-      e.hit=false;audio.fx(crawl?'growl':e.kind==='smoker'?'bubbles':'warn');
+      const list=patterns[e.kind]||['cut'];
+      e.move=list[e.phase++%list.length];e.second=false;
+      e.ai='wind';e.range=reach+(e.move==='held'?150:e.move==='dive'?280:48);
+      e.wind=e.timer=e.kind==='granny'?1.03:e.kind==='smoker'?1.04:e.heavy?.92:.65;
+      if(windUp[e.move])e.wind=e.timer=windUp[e.move];
+      e.hit=false;audio.fx(e.kind==='smoker'?'bubbles':'warn');
     }
-  }else if(e.ai==='wind'&&e.timer<=0){
+  }else if(e.ai==='wind'&&e.timer>0){
+    // The crow hops away first, then falls on whoever came after it.
+    if(e.move==='dive'&&e.timer>e.wind-.3)surge(e,-e.dir*430,dt);
+    if(e.move==='held'&&e.timer>.35)e.dir=Math.sign(dx)||e.dir;
+  }else if(e.ai==='wind'){
     e.ai='swing';e.timer=.26;
+    if(e.move==='slam'){wave(e,1);wave(e,-1);shake=8;audio.fx('heavy');}
     if(e.kind==='smoker'){
       clouds.push({x:e.x+e.dir*25,y:ground-82,vx:e.dir*241,age:0});
       e.hit=true;audio.fx('smoke');
-    }else audio.fx(crawl?'bite':e.kind==='granny'?'granny':'cut');
+    }else audio.fx(e.kind==='granny'?'granny':'cut');
   }else if(e.ai==='swing'){
-    if(!e.hit&&dist<e.range&&dx*e.dir>-20&&ground-hero.y<(crawl?52:92)){
-      damageHero(e,crawl?24:e.kind==='granny'?36:e.heavy?27:18);e.hit=true;
+    if(e.move==='held'&&dist>70)surge(e,e.dir*560,dt);
+    if(e.move==='dive')surge(e,e.dir*1050,dt);
+    if(!e.hit&&dist<(['held','dive'].includes(e.move)?reachOf(e)+48:e.range)&&dx*e.dir>-20&&ground-hero.y<92){
+      damageHero(e,e.kind==='granny'?36:e.heavy?27:18);e.hit=true;
     }
-    if(e.timer<=0){e.ai='rest';e.timer=angry?.53:e.kind==='smoker'?1.38:e.heavy?1.25:.91;}
+    if(e.ai==='swing'&&e.timer<=0&&e.move==='double'&&!e.second){
+      // One more when everybody thinks it is over.
+      e.second=true;e.hit=false;e.dir=Math.sign(dx)||e.dir;e.ai='wind';e.timer=e.wind=e.kind==='smoker'?.5:.36;
+      if(e.kind!=='smoker')surge(e,e.dir*900,dt);
+    }else if(e.timer<=0){e.ai='rest';e.timer=angry?.53:e.kind==='smoker'?1.38:e.heavy?1.25:.91;}
   }else if(e.ai==='rest'&&e.timer<=0)e.ai='idle';
 }
 // Attack is also the accept key, so a blow struck at the gate must not pick a gift.
 const giftLock=.5;
 function choose(i) {
   const p=hero, type=choices[i][3];
-  p.blessings.push(type);
-  if(type==='power')p.power=strength();
-  if(type==='heart'){p.max+=40;p.hp+=40;}
+  p.blessings.push(type);build();
+  if(type==='heart')p.hp+=40;
   if(type==='leech')p.leech=15;
   if(type==='feather')p.cost*=.5;
-  if(type==='flask'){p.medicine+=20;p.potions+=2;}
+  if(type==='flask')p.potions+=2;
   if(type==='breath')p.regen*=1.65;
   if(type==='wings')p.wings=true;
   if(type==='thorns')p.thorns=30;
   if(type==='phoenix')p.phoenix=true;
   if(type==='boots')p.pace=1.15;
-  p.hp=Math.min(p.max,p.hp+25);p.stamina=100;
-  arrows=[];clouds=[];shots=[];fallen=[];farewell=null;stage++;p.x=gates[stage-1]+54;p.y=ground;p.vx=p.vy=p.dash=p.cut=0;p.grounded=true;
-  p.lastSafe=p.x;spawn();keep();state('play');audio.fx('heal');
+  p.hp=Math.min(p.max,p.hp+25);p.stamina=p.full;
+  p.potions=Math.max(p.potions,p.flasks);
+  wipeFight();dropped=null;stage++;p.x=gates[stage-1]+54;p.y=ground;p.vx=p.vy=p.dash=p.cut=p.burn=p.flat=0;p.grounded=true;
+  p.lastSafe=p.x;spawn();
+  // The way leads straight to a grace, where the souls can be spent.
+  selected=0;state(souls>=levelPrice()?'rest':'play');audio.fx('heal');
 }
 function tick(dt){
   // Keep the hero, input buffer and camera on the real clock.
@@ -683,9 +773,13 @@ function tick(dt){
   shots=shots.filter(s=>s.life>0);
   lands[stage]?.tick?.(worldDt);
   if(scene!=='play')return;
-  if(!cleared&&!enemies.length){
+  for(const g of graces)if(!g.lit&&Math.abs(hero.x-g.x)<46&&Math.abs(hero.y-g.y)<90){g.lit=true;g.found=time;grace=g;audio.fx('grace');}
+  if(dropped&&Math.abs(hero.x-dropped.x)<46&&Math.abs(hero.y-dropped.y)<90){
+    gainSouls(dropped.souls);burst(dropped.x,dropped.y-40,'#ffe9a0',40,200);dropped=null;hero.regained=time;audio.fx('soulsBack');
+  }
+  if(!cleared&&enemies.every(e=>e.optional)){
     cleared=true;audio.fx('gate');
-    if(stage===finalStage){awakenings++;saveRun();}
+    if(stage===finalStage){awakenings++;best=best==null?deaths:Math.min(best,deaths);saveRun();}
   }
   if(cleared) {
     gateTime+=dt;
@@ -722,6 +816,15 @@ function action(k) {
     else if(ok&&elapsed>giftLock)choose(selected);
     return;
   }
+  if(scene==='rest'){
+    if(elapsed<.25)return;
+    if(k==='KeyW'||k==='ArrowUp')selected=(selected+3)%4;
+    if(k==='KeyS'||k==='ArrowDown')selected=(selected+1)%4;
+    if(/^Digit[1-4]$/.test(k)){selected=+k.at(-1)-1;levelUp(selected);}
+    else if(k==='Enter'||k==='Space')levelUp(selected);
+    else if(k==='Escape'||k==='KeyE'){state('play');}
+    return;
+  }
   if(scene==='won'||scene==='dead'){
     if(elapsed>.72&&(ok||k==='KeyR')){scene==='dead'&&k!=='KeyR'?retry():reset();state('play');}
     return;
@@ -734,6 +837,7 @@ function action(k) {
   }
   if(k==='Space'||k==='KeyJ'||k==='Click')attackBuffer=.18;
   if(k.startsWith('Shift')||k==='KeyK'||k==='RightClick')dodgeBuffer=.14;
+  if(k==='KeyE'&&canRest()){sitDown();return;}
   if(k==='KeyE'&&hero.potions&&hero.hp<hero.max&&!hero.heal&&!hero.dash&&!hero.cut&&!hero.stun&&!hero.parry)hero.heal=.57;
 }
 function keyDown(code){keys.add(code);action(code);}
@@ -752,6 +856,16 @@ function hovered(e) {
   const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;
   return [0,1,2].find(i=>Math.abs(x-(317+i*323))<=147&&y>=241&&y<=490);
 }
+// Rows of the resting menu. The fifth is the way out.
+function restRow(x,y){
+  const i=Math.floor((y-236)/64);
+  return Math.abs(x-640)<330&&y>=236&&i<4?i:y>=520&&y<600&&Math.abs(x-640)<230?4:null;
+}
+function pickRow(x,y){
+  const i=restRow(x,y);
+  if(i==null||elapsed<.25)return;
+  if(i===4)state('play');else{selected=i;levelUp(i);}
+}
 function cursor(e){
   const r=canvas.getBoundingClientRect();
   return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
@@ -761,6 +875,7 @@ const finger=e=>e.pointerType==='touch'||e.pointerType==='pen';
 canvas.addEventListener('pointermove',e=>{
   if(finger(e))return;
   if(scene==='gift')selected=hovered(e)??selected;
+  if(scene==='rest'){const m=cursor(e),i=restRow(m.x,m.y);if(i<4)selected=i??selected;}
 });
 window.addEventListener('pointerup',()=>keys.delete('Fire'));
 canvas.addEventListener('pointerdown',e=>{
@@ -769,8 +884,9 @@ canvas.addEventListener('pointerdown',e=>{
   if(['title','dead','won'].includes(scene)&&m.y>=589&&m.y<=647&&Math.abs(m.x-640)<200){
     archer=m.x>=640;return;
   }
-  if(scene==='play'&&archer&&e.button===0)keys.add('Fire');
+  if(scene==='play'&&e.button===0)keys.add('Fire');
   if(scene==='gift'){const i=hovered(e);if(i!=null&&elapsed>giftLock)choose(i);return;}
+  if(scene==='rest'){pickRow(m.x,m.y);return;}
   if(scene==='dead'&&m.y>660){action('KeyR');return;}
   action(e.button===2?'RightClick':'Click');
 });

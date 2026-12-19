@@ -304,7 +304,6 @@ const audio = (() => {
       case 'heavy':noise(405,'lowpass',.79,.42);note(192,.42,.42,.005,t,'sine',32);bell(468,.06);break;
       case 'rail':noise(180,'lowpass',.29,.17);note(74,.067,.25,.01,t,'triangle',43);break;
       case 'bow':noise(4400,'bandpass',.12,.19);note(245,.13,.19,.004,t,'triangle',106);break;
-      case 'bite':noise(590,'lowpass',.8,.24);note(148,.26,.27,.005,t,'triangle',52);break;
       case 'rev':
         note(56,.17,2.52,.47,t,'triangle',132);
         note(42,.085,2.35,.24,t,'sawtooth',117);

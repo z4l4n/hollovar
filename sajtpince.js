@@ -1,12 +1,12 @@
-// Stage 7: the cheese cellar. Outlaw rats, a cheese that only pretends to sleep, then the mouse and its cat.
+// Stage 6: the cheese cellar. Outlaw rats, a cheese that only pretends to sleep, then the mouse and its cat.
 (()=>{
-const land=6,begin=()=>gates[land-1];
+const land=5,begin=()=>gates[land-1];
 lands[land]={
-  rain:false,joint:655,hint:'Csitt! Itt még a sajt is résen van.',
+  rain:false,joint:655,grace:1440,hint:'Csitt! Itt még a sajt is résen van.',
   enter(left,right){
     shelf(left+430,left+600,92);shelf(left+722,left+884,176);shelf(left+1004,left+1166,250,true);
     return [enemy(left+575,'rat'),enemy(left+835,'cheese'),enemy(left+1120,'rat'),enemy(left+1345,'cheese'),
-      enemy(right-420,foes.rider?'rider':'heavy')];
+      enemy(right-330,foes.rider?'rider':'heavy')];
   },
   sky,floor,back,front
 };

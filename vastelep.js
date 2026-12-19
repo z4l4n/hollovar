@@ -1,6 +1,6 @@
-// Stage 9: the scrapyard. Skeletons in rusty wheels, bikers, a fridge that bites, and ChuVee with his pockets full.
+// Stage 8: the scrapyard. Skeletons in rusty wheels, bikers, a fridge that bites, Brown Jipo once more, and ChuVee with his pockets full.
 (()=>{
-const land=8,begin=()=>gates[land-1];
+const land=7,begin=()=>gates[land-1];
 const rust=['#8d4a2a','#5c6b70','#7a6a3a','#6e2f2a','#3f5a52'];
 const u=e=>e.wind?clamp(1-e.timer/e.wind,0,1):1;
 const face=(e,foe=hero)=>{e.dir=Math.sign(foe.x-e.x)||1;};
@@ -12,12 +12,12 @@ function hurtAlly(amount){
   if(!ally.hp){ally.vx=0;setAi(ally,'down',10);}
 }
 lands[land]={
-  rain:false,joint:700,hint:'Nem minden hűtő hűtő.',
+  rain:false,joint:700,grace:1890,hint:'Nem minden hűtő hűtő.',
   enter(left,right){
     leaf=ally=null;
     shelf(left+880,left+1050,100);shelf(right-560,right-400,104,true);
-    return [enemy(left+520,'wheel'),enemy(left+860,'fridge'),enemy(left+1120,'bike'),enemy(left+1320,'wheel'),
-      enemy(left+1530,'fridge'),enemy(left+1740,'bike'),enemy(right-480,'chuvee')];
+    return [enemy(left+520,'wheel'),enemy(left+860,'fridge'),enemy(left+1100,'bike'),enemy(left+1290,'wheel'),
+      enemy(left+1430,'bike'),enemy(left+1640,'bj'),enemy(left+1790,'fridge'),enemy(right-480,'chuvee')];
   },
   tick(dt){
     if(leaf&&Math.abs(hero.x-leaf.x)<44&&Math.abs(hero.y-60-leaf.y)<72){
@@ -53,6 +53,43 @@ function help(a,dt){
     if(a.timer<=0)setAi(a,'rise',.5);
   }else if(a.ai==='rise'&&a.timer<=0)setAi(a,'toke',1.5,'smoke');
 }
+
+// Brown Jipo is back from school, with a rusty knuckleduster and a rusty bicycle chain.
+// At half health he smokes his pipe, and from then on everything he does is faster.
+foes.bj={name:'BROWN JIPO',boss:true,hp:310,body:[29,132],sight:500,still:true,tune:'gym',fallTime:1.3,
+  waits:e=>enemies.some(o=>o.home<e.home&&!o.optional),
+  blocks:(e,dir)=>e.ai==='pipe'&&shield(e,dir),
+  tick(e,dt){
+    const dist=Math.abs(hero.x-e.x),quick=e.high?.62:1;
+    if(!e.started){e.started=true;e.n=0;face(e);say(e,'Megütlek!',1.6);setAi(e,'up',.9,'jipoYell');return;}
+    if(!e.high&&e.hp<=e.max/2&&(e.ai==='idle'||e.ai==='rest')){face(e);setAi(e,'pipe',2.6,'lighter');return;}
+    if(e.ai==='up'||e.ai==='rest'){if(e.timer<=0)setAi(e,'idle',0);}
+    else if(e.ai==='pipe'){
+      if(!e.puffed&&u(e)>.7){e.puffed=true;audio.fx('smoke');burst(e.x+e.dir*24,e.y-128,'#e9edf0',26,120);}
+      if(e.timer<=0){e.high=true;say(e,'MEGÜTLEK!',1.5);audio.fx('jipoYell');setAi(e,'idle',0);}
+    }else if(e.ai==='idle'){
+      face(e);ram(e,60);
+      const chain=e.n%2===1;
+      if(dist>(chain?205:94)){roam(e,e.dir*(e.high?455:350),dt);e.walk+=dt*(e.high?21:16);return;}
+      e.n++;e.chain=chain;e.left=chain?(e.high?3:2):(e.high?5:3);
+      if(e.n%4===1)say(e,'Megütlek!',1.2);
+      blow(e,(chain?.72:.46)*quick,'warn');
+    }else if(e.ai==='wind'){
+      if(e.timer>.1)face(e);
+      if(!e.chain&&dist>62)roam(e,e.dir*230,dt);
+      if(e.timer<=0){e.other=!e.other;setAi(e,'swing',e.chain?.3:.16,e.chain?'chain':'jab');}
+    }else if(e.ai==='swing'){
+      if(!e.chain&&dist>58)roam(e,e.dir*200,dt);
+      // The chain lashes far, but there is a moment before it is stretched out.
+      if(!e.hit&&(e.chain?u(e)>.2&&inReach(e,236,96):inReach(e,98,100))){e.hit=true;damageHero(e,e.chain?21:15);}
+      if(e.ai!=='swing'||e.timer>0)return;
+      if(--e.left>0)blow(e,(e.chain?.46:.2)*quick);else setAi(e,'rest',e.high?.62:1.1);
+    }
+  },
+  head:e=>e.active?[e.dir*6,-136]:[e.dir*50,-62],
+  draw:e=>foes.jipo.draw(e),drawFall:(e,f)=>foes.jipo.drawFall(e,f)
+};
+function blow(e,wait,fx){e.hit=false;e.range=e.chain?236:100;setAi(e,'wind',wait,fx);}
 
 foes.wheel={hp:88,body:[38,104],sight:520,fallTime:.8,
   tick(e,dt){
@@ -368,6 +405,10 @@ function front(){
 }
 if(typeof Image!=='undefined'){sky.image=new Image();sky.image.src='egbolt.png';}
 
+audio.extend(({noise,note})=>({fx:{
+  chain(t){noise(3400,'bandpass',.5,.3,.004,t);for(let i=0;i<8;i++)note(1500+i%3*420,.06,.06,.001,t+i*.032,'triangle');note(120,.16,.14,.002,t+.06,'triangle',70);},
+  lighter(t){for(let i=0;i<2;i++)noise(4200,'bandpass',.4,.04,.001,t+i*.22);noise(1100,'bandpass',.16,1.1,.1,t+.5);}
+}}));
 audio.extend(({noise,note})=>({fx:{
   rattle(t){for(let i=0;i<9;i++)note(700+Math.random()*700,.09,.04,.001,t+i*.07,'square',400);},
   roll(t){for(let i=0;i<8;i++)noise(320+i%2*240,'bandpass',.5,.12,.005,t+i*.13);},

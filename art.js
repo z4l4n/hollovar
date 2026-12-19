@@ -214,7 +214,7 @@ function figure(p,npc=false){
   const boss=p.boss,s=p.scale||1,wind=npc&&p.ai==='wind',swing=npc&&p.ai==='swing';
   const step=p.grounded===false?.64:Math.abs(p.vx)>1?sin(p.walk):0;
   const bob=sin(time*2.75+p.x*.027)*1.4-Math.abs(step)*3;
-  const roll=p.dash>0,cut=p.cut>0, h=wind?1-p.timer/p.wind:0;
+  const roll=p.dash>0,cut=p.cut>0, h=wind?windup(p):0;
   const running=!npc&&p.grounded&&!roll&&!cut&&!p.stun&&!p.heal&&Math.abs(p.vx)>150;
   const anim=sin(time*4+p.x*.011)*6+(npc?0:clamp(p.vy*.021,-12,16));
   if((npc||p.grounded)&&!roll){
@@ -227,6 +227,9 @@ function figure(p,npc=false){
   }
   at(p.x,p.y,s*p.dir,s);
   if(p.land>0&&p.grounded&&!roll)ctx.scale(1+.045*p.land/.16,1-.115*p.land/.16);
+  // Ironed flat by a dustbin, then popping back into shape.
+  if(p.flat>0){const k=Math.min(1,p.flat*3.4);ctx.scale(1+.75*k+.1*sin(p.flat*30)*(1-k),1-.8*k);}
+  if(p.burn>0&&!npc){glow(0,-50,80,'#ff8a2e70');for(let i=0;i<4;i++)flame(-18+i*12,-24-i%2*34,.62+.16*sin(time*19+i));}
   if(p.blink>0)ctx.rotate(-.16*p.blink/.14);
   if(p.perfect>0)glow(0,-60,105,'#ffd89577');
   if(p.inv>0&&!roll&&sin(time*42)<0)ctx.globalAlpha=.5;
@@ -389,7 +392,7 @@ function hud() {
   jewel(0,-2,3.8,ink);
   restore();
   for(let i=0;i<2;i++){
-    const w=i?194:244,ratio=i?p.stamina/100:p.hp/p.max;
+    const w=i?Math.min(390,194*p.full/100):Math.min(440,244*p.max/100),ratio=i?p.stamina/p.full:p.hp/p.max;
     at(96,44+i*21);
     box(-1,-1,w+2,14,'#897555');box(0,0,w,12,'#100e14');
     box(2,2,(w-4)*ratio,8,vertical(2,8,...(i?['#a2cdba','#518878']:['#e36756','#8a2330'])));
@@ -397,6 +400,7 @@ function hud() {
   }
   label(Math.ceil(p.hp)+' / '+p.max,105,30,13,ivory,1,'Georgia','left');
   if(!touch.on)label('E   ·   Gyógyital   × '+p.potions,101,103,15,gold,.5,'Georgia','left');
+  soulCount(101,touch.on?104:130);
   restore();
   label(zones[stage].toUpperCase(),touch.on?1150:1230,44,touch.on?21:17,ivory,3,'Georgia','right');
   if(!touch.on)label('ESC   Szünet'+(audio.muted?'      M   Néma':''),1230,74,13,gold,1,'Arial','right');
@@ -420,14 +424,15 @@ function hud() {
     label(lands[stage].hint,640,645,touch.on?23:19,ivory,1);
   }
   const boss=enemies.find(e=>e.boss&&e.active);
+  graceMessage();
   if(p.perfect>0)label(p.parried?'HÁRÍTÁS':'TÖKÉLETES KITÉRÉS',640,153,20,gold,3);
   else if(p.reborn>0)label('FŐNIXHAMU',640,153,24,'#ffb45a',4);
   else if(p.pickup>0)label('+1 GYÓGYITAL',640,153,20,gold,3);
-  if(!boss&&!cleared&&enemies.every(e=>e.x<camX)){
+  if(!boss&&!cleared&&enemies.every(e=>e.optional||e.x<camX)){
     label('‹   Ellenfél maradt mögötted',640,653,20,gold);
   }
   if(boss) {
-    const names={crawler:'A KÚSZÓ',bboy:'A MAGNÓS BREAKES',tata:'FINGÓS TATA',novice:'A SZENT PAP'};
+    const names={bboy:'A MAGNÓS BREAKES',tata:'FINGÓS TATA',novice:'A SZENT PAP'};
     label(foes[boss.kind]?.name||names[boss.kind],640,612,22,ivory,5);box(320,639,640,12,gold);box(321,640,638,10,ink);
     box(323,642,634*boss.hp/boss.max,6,'#b53734');
     jewel(315,645,6);jewel(965,645,6);
@@ -473,6 +478,7 @@ function menu() {
   }
   if(scene==='play')return;
   box(0,0,W,H,'#02060de0');
+  if(scene==='rest'){restMenu();return;}
   if(scene==='gift'){
     label('Válassz áldást',mid,140,48,ivory,3);ornament(mid,200,137);
     choices.forEach(([name,a,b,type],i)=>{
@@ -492,19 +498,22 @@ function menu() {
   } else if(scene==='pause'){
     label('SZÜNET',mid,137,47,ivory,9);ornament(mid,196,157);
     if(touch.on){touchHelp(mid);return;}
-    const rows=[['A  /  D','Futás'],['↑  /  W','Ugrás'],['Space  /  J  /  Bal kattintás','Támadás'],['Shift  /  Jobb kattintás','Kitérés'],['E','Gyógyital'],['M',audio.muted?'Hang be':'Hang ki'],['F','Teljes képernyő']];
+    const rows=[['A  /  D','Futás'],['↑  /  W','Ugrás'],['Space  /  J  /  Bal kattintás','Támadás'],['Shift  /  Jobb kattintás','Kitérés'],['E','Gyógyital, kegyhelynél pihenés'],['M',audio.muted?'Hang be':'Hang ki'],['F','Teljes képernyő']];
     rows.splice(3,0,['S  /  ↓','Leugrás a felső pallóról']);
     if(archer)rows[2][1]='Lövés előre (nyomva tartható)';
     else rows.splice(3,0,['Q','Hárítás']);
     rows.forEach(([key,act],i)=>{label(key,606,244+i*36,20,gold,0,'Georgia','right');label(act,674,244+i*36,20,ivory,0,'Georgia','left');});
     label('ESC    VISSZA',mid,601,17,gold,3,'Arial');
   }else{
-    label(scene==='dead'?'ELBUKTÁL':'KIHUNYT A LÁNG',mid,222,scene==='dead'?60:44,scene==='dead'?'#d16955':ivory,7);
+    label(scene==='dead'?'MEGHALTÁL':'KIHUNYT A LÁNG',mid,222,scene==='dead'?60:44,scene==='dead'?'#d16955':ivory,7);
     ornament(mid,289,198);
-    label('Legyőzött ellenfelek   '+kills+'       /       Rekord   '+record,mid,350,23);
-    label('Összegyűjtött lelkek   '+souls+'       ·       Kezdő életerő   +'+rank()*5,mid,408,20,gold);
-    label(rank()===10?'Elérted a legmagasabb szintet.':'Minden harmadik lélek után 5 életerővel erősebben térsz vissza.',mid,458,touch.on?20:17);
-    const again=scene==='dead'?'A PÁLYA ÚJRA':'ÚJ MENET';
+    label('Halálok   '+deaths+'       /       Szint   '+hero.level+'       /       Legyőzött ellenfelek   '+kills,mid,350,23);
+    if(scene==='won')label('Legkevesebb halál   '+best,mid,408,20,gold);
+    else{
+      label(dropped?'Elejtett lelkek   '+dropped.souls:'Nem volt nálad lélek.',mid,408,20,gold);
+      if(dropped)label('Ott várnak, ahol elestél. Ha odáig újra meghalsz, végleg elvesznek.',mid,458,touch.on?20:17);
+    }
+    const again=scene==='dead'?'VISSZA A KEGYHELYHEZ':'ÚJ MENET';
     label(touch.on?'KOPPINTS:  '+again:'ENTER    '+again,mid,touch.on?540:571,touch.on?25:16,ivory,3,'Arial');
     if(scene==='dead')label(touch.on?'ÚJ MENET AZ ELEJÉRŐL':'R    ÚJ MENET AZ ELEJÉRŐL',mid,688,touch.on?22:15,gold,2,'Arial');
     roleChoice();
@@ -564,15 +573,12 @@ function draw(){
     restore();
   }
   if(camX+W>gates[stage]-121)gate(gates[stage],cleared);
+  if(scene!=='title')sites();
   if(joint&&scene!=='title')jointPickup();
   if(radio)boombox();
   const wet=tub&&enemies.some(bathing);
   if(candle)altarCandle();
   if(tub){jacuzzi(false);if(!wet)jacuzzi(true);}
-  if(warning>.50&&warning<.86){
-    at(enemies[0].x-46,ground-81,-.77,.77);ctx.globalAlpha=.6;
-    crawler(enemies[0],0,0);restore();
-  }
   for(const e of fallen){
     if(foes[e.kind]?.drawFall){foes[e.kind].drawFall(e,1-e.life/foes[e.kind].fallTime);continue;}
     const f=1-e.life/.47;
@@ -612,7 +618,7 @@ function draw(){
   if(scene==='play')hud();
   menu();
   if(scene==='title'&&elapsed<1)box(0,0,W,H,'rgba(3,4,6,'+(1-elapsed)+')');
-  canvas.style.cursor=['title','logo','gift','dead','won','pause'].includes(scene)?'pointer':'none';
+  canvas.style.cursor=['title','logo','gift','rest','dead','won','pause'].includes(scene)?'pointer':'none';
 }
 let lastFrame;
 function frame(now) {
@@ -621,14 +627,14 @@ function frame(now) {
   touch.sync(dt);
   const dj=scene==='play'&&enemies.find(e=>e.kind==='bboy'&&e.active);
   const boss=enemies.find(e=>e.boss&&e.active),tune=scene==='play'&&(foes[boss?.kind]?.tune||lands[stage]?.tune);
-  audio.update(boss&&scene==='play',warning>0,dj?dj.high?2:1:tune||0);
-  if(scene==='gift')elapsed+=dt;
+  audio.update(boss&&scene==='play',false,dj?dj.high?2:1:tune||0);
+  if(scene==='gift'||scene==='rest')elapsed+=dt;
   else if(scene!=='pause'){
     if(freeze>0)freeze-=dt;
     else while(dt>0){
       const step=Math.min(1/90,dt);
       tick(step);dt-=step;
-      if(scene==='gift'||freeze>0)break;
+      if(scene!=='play'&&scene!=='dead'||freeze>0)break;
     }
   }
   draw();
@@ -762,38 +768,14 @@ function smoker(e,h,lunge){
   if(h)glow(23,-91,h*41,'#a7ed62ab');
   restore();
 }
-function crawler(e,h,lunge){
-  const phase=e.walk*1.52;
-  at(lunge*64-h*14,0);
-  for(let i of [-1,1]){
-    const wave=sin(phase)*i,knee=-52+wave*16,ankle=knee-26;
-    line(-22,-29,knee,-12,'#27242c',14);
-    line(knee,-12,ankle,-10,'#80726b',10);
-    line(ankle,-10,ankle-12,-4,'#baa48a',8);
-    for(let j=0;j<4;j++)circle(ankle-10-j*2,-4+j*.45,2,'#d6b69e');
-  }
-  at(0,2*sin(phase*2)-h*6);
-  shape('M-45 -33Q-23 -61 15 -52L39 -38L27 -15L9 -10L13 -18L-11 -8L-5 -18L-42 -14Z','#241e23','#746452',2);
-  for(let j=0;j<8;j++)line(-34+j*7,-35-10*sin(j*.41),-26+j*7,-20,'#534537',3);
-  at(42+lunge*15,-34);ctx.rotate(h*.23);
-  shape('M-16 -1Q-20 -28 6 -21L21 -10L18 11L1 14L-15 6Z','#aba08b','#372935',2);
-  shape('M-26 8Q-21 -31 8 -24L19 -16L3 -17L11 -4L-1 -11L-3 15L-15 8L-17 19Z','#110e13');
-  shape('M4 3L25 1L20 12L4 13Z','#3c1011');
-  for(let j=0;j<5;j++)shape('M'+(6+j*3.4)+' 3l2 5l1 -5Z',ivory);
-  shape('M4 8L24 '+(10+h*10)+'L11 '+(15+h*10)+'Z','#b39b86');
-  glow(11,-6,17,'#fc2f13bd');circle(11,-6,2.4,'#ffdb93');
-  restore();restore();
-  for(let i of [-1,1]){
-    const f=sin(phase)*i,x=41+f*33,y=-4-Math.max(0,i*cos(phase))*9;
-    line(8,-38,3+f*25,-15,'#443933',14);
-    line(3+f*25,-15,x,y,'#8e8279',8);
-    for(let k=0;k<4;k++)line(x,y-3+k*1.6,x+15-k*2,y+2,'#b6a48c',2);
-  }
-  restore();
+// A held blow is raised quickly and then waits, to lure out the roll.
+function windup(e){
+  if(e.ai!=='wind')return 0;
+  const k=1-e.timer/e.wind;
+  return e.move==='held'?Math.min(1,k*2.1)-.06*Math.abs(sin(time*30))*(k>.48):k;
 }
 function creature(e){
-  if(e.kind==='crawler'&&!e.active&&!e.life)return;
-  const h=e.ai==='wind'?1-e.timer/e.wind:0;
+  const h=windup(e);
   const lunge=e.ai==='swing'?sin(e.timer/.26*pi):0;
   at(e.x,e.y,e.dir,1);
   if(h){
@@ -809,7 +791,7 @@ function creature(e){
     box(e.x-32,barY,64,5,ink);box(e.x-31,barY+1,62*e.hp/e.max,3,'#c55945');
   }
 }
-const creatures={crow,smoker,crawler,granny,bike,jeep,cutsu,beaver,tata,bboy,novice};
+const creatures={crow,smoker,granny,bike,jeep,cutsu,beaver,tata,bboy,novice};
 function tata(e,h){
   const firing=e.ai==='blast',turned=e.ai==='wind'||firing;
   const lift=firing?1:Math.min(1,h*1.5);
