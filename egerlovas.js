@@ -58,6 +58,8 @@ function tick(e,dt){
     const top=e.fury?550:440;
     e.pace=Math.min(top,e.pace+top*dt/.3);e.walk+=dt*(e.fury?17.5:14.5)*(.35+.65*e.pace/top);
     const free=run(e,e.dir*e.pace,dt);
+    // No sniping from a shelf: the cat knocks it down.
+    if(e.pace>150)ram(e,90);
     if(Math.random()<dt*13)burst(e.x-e.dir*70,ground-3,'#b9a88d',2,60);
     if(!e.hit&&e.pace>220&&ahead>-60&&ahead<92&&ground-hero.y<74){
       e.hit=true;e.flop=false;damageHero(e,24);

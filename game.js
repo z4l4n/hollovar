@@ -9,7 +9,7 @@ let scene='logo', elapsed=0, time=0, stage, camX=0,camY=0,shake=0,flash=0,red=0,
 let hero, enemies=[], motes=[], choices=[], selected=0, gates=[], cleared=false, gateTime=0;
 let nextStorm=7, attackBuffer=0, jumpBuffer=0, dodgeBuffer=0, combo=0, lastCut=-1;
 let kills=0, souls=0, record=0, awakenings=0;
-const zones=['Külső várfal','A kísértetvonat','A várkonyha','A holtak hídja','A régi temető','Az éjféli búcsú','A sajtpince','A harangtorony','A vastelep'];
+const zones=['Külső várfal','A kísértetvonat','A várkonyha','A holtak hídja','A régi temető','Az iskola','A sajtpince','A harangtorony','A vastelep'];
 const finalStage=zones.length-1,priestStage=7;
 const slowDuration=5;
 let joint=null,tub=null,radio=null,candle=null;
@@ -18,6 +18,13 @@ let leaf=null,ally=null;
 // Beaten as an enemy, Cutsu says goodbye and promises to help.
 let farewell=null;
 const farewellTime=5;
+// Seconds left of the opening title, which fades over the play scene.
+const openingTime=3.2;
+let openingLeft=0;
+// The state at the start of the current stage. Death returns here.
+let checkpoint=null;
+// What somebody shouts. The bubble is drawn by art.js.
+function say(e,text,length=1.5){e.say=text;e.said=time;e.sayFor=length;}
 // Stages and enemies from their own files. lands is keyed by stage number, foes by enemy kind.
 const lands={},foes={};
 // Things thrown by those enemies: {x,y,vx,vy,life,age,tick(shot,dt),draw(shot)}.
@@ -48,18 +55,32 @@ function saveRun() {
 }
 function rank(){return Math.min(10,Math.floor(souls/3));}
 function state(s) {
-  if(scene!=='intro'||s!=='play')keys.clear();
+  keys.clear();
   scene=s;elapsed=0;
   attackBuffer=jumpBuffer=dodgeBuffer=0;
 }
-function reset() {
-  stage=0;kills=0;camX=camY=red=shake=flash=freeze=0;
+const strength=()=>(archer?22:28)*(hero.blessings.includes('power')?1.2:1);
+function wipe(){
+  camX=camY=red=shake=flash=freeze=0;
   combo=0;lastCut=-1;motes=[];trainDist=0;clouds=[];shots=[];arrows=[];fallen=[];farewell=null;warning=0;
+}
+function reset() {
+  stage=kills=0;wipe();
   hero={x:438,y:plank,vx:0,vy:0,dir:1,walk:0,grounded:true,coyote:.1,hp:100+rank()*5,max:100+rank()*5,
     stamina:100,wait:0,inv:0,stun:0,dash:0,cut:0,recover:0,heal:0,potions:3,power:28,regen:33,cost:25,
     bowAngle:0,land:0,parry:0,guardWait:0,perfect:0,pickup:0,paint:0,crit:0,slow:0,leech:0,pace:1,thorns:0,wings:false,airJump:false,phoenix:false,reborn:0,medicine:48,blessings:[],hit:new Set()};
-  if(archer)hero.power=23;
+  hero.power=strength();
   gates=[2030,3790,5900,8840,11100,13500,15600,17130,19830];
+  spawn();keep();
+}
+function keep(){checkpoint={stage,kills,hero:{...hero,blessings:[...hero.blessings]}};}
+// The same stage again with the gifts collected so far, full health and at least three potions.
+function retry(){
+  const c=checkpoint;
+  wipe();stage=c.stage;kills=c.kills;
+  hero={...c.hero,blessings:[...c.hero.blessings],hit:new Set(),hp:c.hero.max,stamina:100,potions:Math.max(3,c.hero.potions),paint:0,crit:0,slow:0,stun:0,inv:0,heal:0,perfect:0,reborn:0};
+  hero.power=strength();
+  if(stage){camX=Math.max(0,hero.x-460);camY=ground-528;}
   spawn();
 }
 function enemy(x,kind) {
@@ -103,6 +124,16 @@ function spawn(){
 }
 // A wooden shelf to jump on. The potion, if any, waits in the middle.
 function shelf(left,right,height,potion=false){ledges.push({left,right,y:ground-height,potion});}
+// The shelf under the hero gives way when somebody rams its posts, so it is no hiding place.
+function ram(e,reach=45){
+  const l=ledges.find(l=>hero.grounded&&hero.y===l.y&&hero.x>=l.left&&hero.x<=l.right);
+  if(!l||e.x<l.left-reach||e.x>l.right+reach)return false;
+  ledges=ledges.filter(k=>k!==l);hero.grounded=false;
+  if(l.potion){hero.potions++;hero.pickup=1.1;}
+  for(let x=l.left+15;x<l.right;x+=30)burst(x,l.y+6,'#987456',8,170);
+  shake=10;audio.fx('crack');
+  return true;
+}
 // Moves an enemy within its stage. Returns false once it is stopped by the edge.
 function roam(e,v,dt){
   const to=e.x+v*dt;
@@ -114,7 +145,7 @@ function inReach(e,reach,height,behind=20){
   const dx=(hero.x-e.x)*e.dir;
   return dx>-behind&&dx<reach&&ground-hero.y<height;
 }
-function begin() {reset();state('intro');audio.start();}
+function begin() {reset();openingLeft=openingTime;state('play');audio.start();}
 function spend(n) {
   hero.stamina-=n;hero.wait=.55;
 }
@@ -217,7 +248,7 @@ function tickPlayer(dt) {
       if(movement)p.dir=movement;
       dodgeBuffer=0;p.dash=.32;p.inv=.37;p.cut=0;p.recover=.38;
       spend(p.cost);audio.fx('dash');
-    } else if(archer&&(attackBuffer>0||keys.has('KeyJ')||keys.has('Fire'))&&!p.recover&&p.stamina>=13){
+    } else if(archer&&(attackBuffer>0||['Space','KeyJ','Fire'].some(k=>keys.has(k)))&&!p.recover&&p.stamina>=13){
       const vx=Math.cos(p.bowAngle)*p.dir,vy=Math.sin(p.bowAngle);
       arrows.push({x:p.x,y:p.y-66,vx:vx*980,vy:vy*980,life:.84});
       p.cut=.22;p.recover=.43;attackBuffer=0;spend(13);audio.fx('bow');
@@ -533,7 +564,8 @@ function tickEnemy(e,dt) {
   const dx=hero.x-e.x, dist=Math.abs(dx), angry=e.boss&&e.hp<e.max*.5;
   const crawl=e.kind==='crawler',own=foes[e.kind];
   // These bosses wait for the others to fall, unless the hero hits them first.
-  if(!e.active&&(crawl||own?.waits||['bboy','tata'].includes(e.kind))&&enemies.length>1)return;
+  const waits=own?.waits?.call?own.waits(e):(crawl||own?.waits||['bboy','tata'].includes(e.kind))&&enemies.length>1;
+  if(!e.active&&waits)return;
   e.blink=Math.max(0,e.blink-dt);e.vx=0;
   const vehicle=e.kind==='bike'||e.kind==='jeep';
   if(!e.active&&!e.boss&&!vehicle&&!own?.still){
@@ -589,10 +621,12 @@ function tickEnemy(e,dt) {
     if(e.timer<=0){e.ai='rest';e.timer=angry?.53:e.kind==='smoker'?1.38:e.heavy?1.25:.91;}
   }else if(e.ai==='rest'&&e.timer<=0)e.ai='idle';
 }
+// Attack is also the accept key, so a blow struck at the gate must not pick a gift.
+const giftLock=.5;
 function choose(i) {
   const p=hero, type=choices[i][3];
   p.blessings.push(type);
-  if(type==='power')p.power*=1.2;
+  if(type==='power')p.power=strength();
   if(type==='heart'){p.max+=40;p.hp+=40;}
   if(type==='leech')p.leech=15;
   if(type==='feather')p.cost*=.5;
@@ -604,7 +638,7 @@ function choose(i) {
   if(type==='boots')p.pace=1.15;
   p.hp=Math.min(p.max,p.hp+25);p.stamina=100;
   arrows=[];clouds=[];shots=[];fallen=[];farewell=null;stage++;p.x=gates[stage-1]+54;p.y=ground;p.vx=p.vy=p.dash=p.cut=0;p.grounded=true;
-  p.lastSafe=p.x;spawn();state('play');audio.fx('heal');
+  p.lastSafe=p.x;spawn();keep();state('play');audio.fx('heal');
 }
 function tick(dt){
   // Keep the hero, input buffer and camera on the real clock.
@@ -615,7 +649,7 @@ function tick(dt){
   flash=Math.max(0,flash-dt*1.45);red=Math.max(0,red-1.6*dt);
   shake=Math.max(0,shake-dt*37);hero.crit=Math.max(0,hero.crit-dt);
   if(scene==='logo'&&elapsed>3.9)state('title');
-  if(scene==='intro'&&elapsed>4.1)state('play');
+  if(scene==='play')openingLeft=Math.max(0,openingLeft-dt);
   if(time>nextStorm) {
     flash=.39;nextStorm=time+rand(10,20);audio.fx('thunder');
   }
@@ -680,33 +714,32 @@ function action(k) {
   }
   if(scene==='logo'&&ok){audio.start();state('title');return;}
   if(scene==='title'&&ok){begin();return;}
-  if(scene==='intro'&&k==='Escape'){state('play');return;}
   if(scene==='pause'&&(k==='Escape'||ok)){state('play');return;}
   if(scene==='gift'){
     if(k==='KeyA'||k==='ArrowLeft')selected=(selected+2)%3;
     if(k==='KeyD'||k==='ArrowRight')selected=(selected+1)%3;
     if(/^Digit[1-3]$/.test(k))choose(+k.at(-1)-1);
-    else if(ok)choose(selected);
+    else if(ok&&elapsed>giftLock)choose(selected);
     return;
   }
   if(scene==='won'||scene==='dead'){
-    if(elapsed>.72&&(ok||k==='KeyR')){reset();state('play');}
+    if(elapsed>.72&&(ok||k==='KeyR')){scene==='dead'&&k!=='KeyR'?retry():reset();state('play');}
     return;
   }
   if(scene!=='play')return;
   if(k==='Escape'){state('pause');return;}
-  if(k==='Space'||k==='KeyW'||k==='ArrowUp')jumpBuffer=.14;
+  if(k==='KeyW'||k==='ArrowUp')jumpBuffer=.14;
   if(k==='KeyQ'&&!archer&&!hero.guardWait&&!hero.cut&&!hero.heal&&!hero.dash&&!hero.stun){
     hero.parry=.19;hero.guardWait=.65;hero.recover=.34;
   }
-  if(k==='KeyJ'||k==='Click')attackBuffer=.18;
+  if(k==='Space'||k==='KeyJ'||k==='Click')attackBuffer=.18;
   if(k.startsWith('Shift')||k==='KeyK'||k==='RightClick')dodgeBuffer=.14;
   if(k==='KeyE'&&hero.potions&&hero.hp<hero.max&&!hero.heal&&!hero.dash&&!hero.cut&&!hero.stun&&!hero.parry)hero.heal=.57;
 }
 function keyDown(code){keys.add(code);action(code);}
 function keyUp(code){
   keys.delete(code);
-  if(['Space','KeyW','ArrowUp'].includes(code)&&hero.vy< -400&&scene==='play')hero.vy=-400;
+  if(['KeyW','ArrowUp'].includes(code)&&hero.vy< -400&&scene==='play')hero.vy=-400;
 }
 window.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey)return;
@@ -737,7 +770,8 @@ canvas.addEventListener('pointerdown',e=>{
     archer=m.x>=640;return;
   }
   if(scene==='play'&&archer&&e.button===0)keys.add('Fire');
-  if(scene==='gift'){const i=hovered(e);if(i!=null)choose(i);return;}
+  if(scene==='gift'){const i=hovered(e);if(i!=null&&elapsed>giftLock)choose(i);return;}
+  if(scene==='dead'&&m.y>660){action('KeyR');return;}
   action(e.button===2?'RightClick':'Click');
 });
 window.addEventListener('blur',()=>{keys.clear();if(scene==='play')state('pause');});

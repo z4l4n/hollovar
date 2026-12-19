@@ -407,7 +407,7 @@ function hud() {
   if(!touch.on){
     // The controls stay along the bottom edge all the time.
     box(0,H-44,W,44,vertical(H-44,44,'transparent','#03060cd8'));
-    label('A D   Futás     SPACE   Ugrás     '+(archer?'J   Lövés':'J   Vágás     Q   Hárítás')+'     SHIFT   Kitérés     E   Gyógyítás     S   Leugrás',640,H-12,16,'#e6dcc4',1,'Arial');
+    label('A D   Futás     ↑   Ugrás     '+(archer?'SPACE   Lövés':'SPACE   Vágás     Q   Hárítás')+'     SHIFT   Kitérés     E   Gyógyítás     S   Leugrás',640,H-12,16,'#e6dcc4',1,'Arial');
   }
   if(stage===0&&p.x<665&&touch.on){
     box(0,H-122,W,122,vertical(598,122,'transparent','#03060cdd'));
@@ -415,7 +415,7 @@ function hud() {
   }else if(cleared&&stage<finalStage){
     label('Lépj a fénybe   ›',640,633,26,ivory,2);
   }else if(stage===1&&p.x<2290) {
-    label('Ugorj át a vagonok között!'+(touch.on?'':'     SPACE'),640,645,touch.on?23:19,ivory,1);
+    label('Ugorj át a vagonok között!'+(touch.on?'':'     ↑'),640,645,touch.on?23:19,ivory,1);
   }else if(lands[stage]?.hint&&p.x<gates[stage-1]+330){
     label(lands[stage].hint,640,645,touch.on?23:19,ivory,1);
   }
@@ -431,6 +431,7 @@ function hud() {
     label(foes[boss.kind]?.name||names[boss.kind],640,612,22,ivory,5);box(320,639,640,12,gold);box(321,640,638,10,ink);
     box(323,642,634*boss.hp/boss.max,6,'#b53734');
     jewel(315,645,6);jewel(965,645,6);
+    foes[boss.kind]?.icon?.(boss);
     if(boss.kind==='novice'&&boss.ai!=='bless'){
       // The blessing stays on him like a buff icon.
       box(266,627,36,36,gold);box(268,629,32,32,'#2a1a08');glow(284,645,24,'#ffcf5a9c');
@@ -465,7 +466,12 @@ function menu() {
     else label('ENTER   /   KEZDÉS',mid,682,16,'#e9d8b8',4,'Arial');
     restore();return;
   }
-  if(scene==='intro'||scene==='play')return;
+  if(scene==='play'&&openingLeft>0){
+    // The opening title fades while the hero can already move.
+    save();ctx.globalAlpha=Math.min(1,openingLeft/1.6);ctx.shadowBlur=15;ctx.shadowColor='#030710';
+    label('HOLLÓVÁR',mid,236,77,ivory,14);ornament(mid,300,150);restore();
+  }
+  if(scene==='play')return;
   box(0,0,W,H,'#02060de0');
   if(scene==='gift'){
     label('Válassz áldást',mid,140,48,ivory,3);ornament(mid,200,137);
@@ -486,8 +492,7 @@ function menu() {
   } else if(scene==='pause'){
     label('SZÜNET',mid,137,47,ivory,9);ornament(mid,196,157);
     if(touch.on){touchHelp(mid);return;}
-    const rows=[['A  /  D','Futás'],['Space','Ugrás'],['J  /  Bal kattintás','Támadás'],['Shift  /  Jobb kattintás','Kitérés'],['E','Gyógyital'],['M',audio.muted?'Hang be':'Hang ki'],['F','Teljes képernyő']];
-    rows[1][0]='Space  /  W  /  ↑';
+    const rows=[['A  /  D','Futás'],['↑  /  W','Ugrás'],['Space  /  J  /  Bal kattintás','Támadás'],['Shift  /  Jobb kattintás','Kitérés'],['E','Gyógyital'],['M',audio.muted?'Hang be':'Hang ki'],['F','Teljes képernyő']];
     rows.splice(3,0,['S  /  ↓','Leugrás a felső pallóról']);
     if(archer)rows[2][1]='Lövés előre (nyomva tartható)';
     else rows.splice(3,0,['Q','Hárítás']);
@@ -499,7 +504,9 @@ function menu() {
     label('Legyőzött ellenfelek   '+kills+'       /       Rekord   '+record,mid,350,23);
     label('Összegyűjtött lelkek   '+souls+'       ·       Kezdő életerő   +'+rank()*5,mid,408,20,gold);
     label(rank()===10?'Elérted a legmagasabb szintet.':'Minden harmadik lélek után 5 életerővel erősebben térsz vissza.',mid,458,touch.on?20:17);
-    label(touch.on?'KOPPINTS AZ ÚJ MENETHEZ':'ENTER    ÚJ MENET',mid,touch.on?540:571,touch.on?25:16,ivory,3,'Arial');
+    const again=scene==='dead'?'A PÁLYA ÚJRA':'ÚJ MENET';
+    label(touch.on?'KOPPINTS:  '+again:'ENTER    '+again,mid,touch.on?540:571,touch.on?25:16,ivory,3,'Arial');
+    if(scene==='dead')label(touch.on?'ÚJ MENET AZ ELEJÉRŐL':'R    ÚJ MENET AZ ELEJÉRŐL',mid,688,touch.on?22:15,gold,2,'Arial');
     roleChoice();
   }
 }
@@ -557,7 +564,7 @@ function draw(){
     restore();
   }
   if(camX+W>gates[stage]-121)gate(gates[stage],cleared);
-  if(joint&&scene!=='intro'&&scene!=='title')jointPickup();
+  if(joint&&scene!=='title')jointPickup();
   if(radio)boombox();
   const wet=tub&&enemies.some(bathing);
   if(candle)altarCandle();
@@ -584,6 +591,7 @@ function draw(){
   for(const s of shots)s.draw(s);
   land?.front?.();
   if(farewell)goodbye(farewell);
+  for(const e of [...enemies,...fallen])speechBubble(e);
   for(const m of motes){
     ctx.globalAlpha=Math.max(0,m.life/m.ttl);
     line(m.x,m.y,m.x-m.vx*.028,m.y-m.vy*.028,m.color,m.size);
@@ -614,7 +622,8 @@ function frame(now) {
   const dj=scene==='play'&&enemies.find(e=>e.kind==='bboy'&&e.active);
   const boss=enemies.find(e=>e.boss&&e.active),tune=scene==='play'&&(foes[boss?.kind]?.tune||lands[stage]?.tune);
   audio.update(boss&&scene==='play',warning>0,dj?dj.high?2:1:tune||0);
-  if(scene!=='pause'&&scene!=='gift'){
+  if(scene==='gift')elapsed+=dt;
+  else if(scene!=='pause'){
     if(freeze>0)freeze-=dt;
     else while(dt>0){
       const step=Math.min(1/90,dt);
@@ -948,16 +957,40 @@ function jointSmoke(x,y,bob,speed){
   }
   restore();
 }
-// Bold lettering with a dark outline, readable on any background without a box.
 // Cutsu lies there, takes a drag and makes his promise.
 function goodbye(e){
   const t=farewellTime-e.life,fade=clamp(e.life*2,0,1),k=Math.min(1,t*3)**2;
   at(e.x,e.y,e.dir,1);ctx.globalAlpha=fade;at(38*k,-16*k);ctx.rotate(-1.5*k);cutsu(e,0);restore();restore();
-  if(t<.35)return;
-  const p=1+.3*Math.exp(-(t-.35)*13),size=touch.on?34:28,tone=['#ffffff','#c9ffdc','#4fd98a'];
-  at(clamp(e.x,camX+330,camX+W-330),e.y-168,p,p);ctx.globalAlpha=fade;
-  inked('GG bástya, inkább helpelek',0,-size*1.25,size,tone,'#06280f');inked('legközelebb neked🙂',0,0,size,tone,'#06280f');restore();
+  // His head lies behind him. The tail of the bubble points at it.
+  if(t>=.35)bubble('GG bástya, inkább helpelek legközelebb neked 🙂',e.x+e.dir*(3-77*k),e.y-mix(140,46,k),t-.35,farewellTime-.35);
 }
+function speechBubble(e){
+  if(!e.say)return;
+  const t=time-e.said,[x,y]=foes[e.kind]?.head?.(e)||[0,-(foes[e.kind]?.body[1]||120)];
+  bubble(e.say,e.x+x,e.y+y,t,e.sayFor);
+}
+// A comic speech bubble. It stays on the screen, its tail always points at the head.
+function bubble(text,x,y,t,length){
+  if(t<0||t>length)return;
+  const size=touch.on?29:24,high=size*1.22,lines=[''];
+  save();ctx.font='bold '+size+'px Georgia';ctx.letterSpacing='0px';
+  for(const word of text.split(' ')){
+    const longer=(lines.at(-1)+' '+word).trim();
+    if(lines.at(-1)&&ctx.measureText(longer).width>size*13)lines.push(word);else lines[lines.length-1]=longer;
+  }
+  const w=Math.max(...lines.map(l=>ctx.measureText(l).width))/2+20,h=lines.length*high+20;
+  const cx=clamp(x,camX+w+18,camX+W-w-18),bottom=Math.max(y-34,camY+140+h),tail=clamp(x,cx-w+26,cx+w-26);
+  const pop=1+.45*Math.exp(-t*13),r=15,top=bottom-h;
+  ctx.globalAlpha=clamp((length-t)*5,0,1);
+  ctx.translate(x,y);ctx.scale(pop,pop);ctx.rotate(.025*sin(time*40)*Math.exp(-t*3));ctx.translate(-x,-y);
+  ctx.lineJoin='round';ctx.shadowColor='#000000aa';ctx.shadowBlur=14;
+  const d='M'+(cx-w+r)+' '+top+'H'+(cx+w-r)+'Q'+(cx+w)+' '+top+' '+(cx+w)+' '+(top+r)+'V'+(bottom-r)+'Q'+(cx+w)+' '+bottom+' '+(cx+w-r)+' '+bottom+
+    'H'+(tail+11)+'L'+x+' '+(y-5)+'L'+(tail-11)+' '+bottom+'H'+(cx-w+r)+'Q'+(cx-w)+' '+bottom+' '+(cx-w)+' '+(bottom-r)+'V'+(top+r)+'Q'+(cx-w)+' '+top+' '+(cx-w+r)+' '+top+'Z';
+  shape(d,'#fffaf0',ink,4);ctx.shadowBlur=0;
+  lines.forEach((l,i)=>label(l,cx,top+10+high*(i+.5),size,'#1b1512',0,'Georgia'));
+  restore();
+}
+// Bold lettering with a dark outline, readable on any background without a box.
 function inked(text,x,y,size,colors,edge='#04122e'){
   ctx.font='bold '+size+'px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.letterSpacing='2px';ctx.lineJoin='round';

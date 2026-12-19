@@ -45,7 +45,7 @@ const touch=(()=>{
     held.delete(node);node.classList.remove('down');keyUp(code);
   }
   const attack=button('attack','KeyJ','sword','Vágás');
-  button('jump','Space','jump','Ugrás');
+  button('jump','ArrowUp','jump','Ugrás');
   const dodge=button('dodge','ShiftLeft','dodge','Kitérés');
   button('parry','KeyQ','shield','Hárítás');
   const potion=button('potion','KeyE','flask','Ital'),count=add(potion,'b','');
@@ -99,7 +99,7 @@ const touch=(()=>{
   // Menus answer to a finished tap that also began in the same menu, so a thumb still fighting picks nothing.
   canvas.addEventListener('pointerdown',e=>{
     if(!finger(e))return;
-    const wait=scene==='dead'||scene==='won'?1100:scene==='gift'?550:250;
+    const wait=scene==='dead'||scene==='won'?1100:scene==='gift'?giftLock*1000+50:250;
     tapped=performance.now()-since>wait&&{...point(e),scene};
   });
   canvas.addEventListener('click',()=>{
@@ -110,9 +110,10 @@ const touch=(()=>{
       const i=[0,1,2].find(i=>Math.abs(x-(317+i*323))<=158&&y>=225&&y<=550);
       if(i!=null)choose(i);
     }else if(['title','dead','won'].includes(scene)&&y>572&&y<654&&Math.abs(x-640)<260)archer=x>=640;
+    else if(scene==='dead'&&y>660)action('KeyR');
     else if(scene!=='play'){
       if(scene==='title')goFull();
-      action(scene==='intro'||scene==='pause'?'Escape':'Enter');
+      action(scene==='pause'?'Escape':'Enter');
     }
   });
 

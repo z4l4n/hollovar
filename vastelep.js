@@ -131,7 +131,6 @@ function fridge(e,h,lunge,dead){
 }
 
 // ChuVee. Knives from the pocket, grenades for those who keep away, a stab for those who do not.
-const say=(e,text)=>{e.say=text;e.said=time;};
 function knife(e,foe){
   shots.push({x:e.x+e.dir*46,y:ground-76,vx:e.dir*640,vy:0,life:1.7,age:0,knife:true,
     tick(s,dt){
@@ -220,20 +219,16 @@ foes.chuvee={name:'CHUVEE',boss:true,hp:1500,scale:1.15,body:[40,148],sight:660,
       if(--e.left>0){face(e,foe);setAi(e,'wind',.3);}else setAi(e,'rest',e.mad?.6:.85);
     }else if(e.timer<=0)setAi(e,'idle',0);
   },
-  onFall(e){shots=[];leaf=null;e=fallen.at(-1);say(e,'Fuckoff... ciga...');},
+  onFall(e){shots=[];leaf=null;e=fallen.at(-1);say(e,'Fuckoff... ciga...',2.6);},
   draw:chuvee,
+  // Where his head is, also on the ground.
+  head(e){const k=e.life?Math.min(1,(1-e.life/3)*3.5)**2:0;return [e.dir*(5-60*k-150*Math.sin(1.5*k)),-14*k-165*Math.cos(1.5*k)];},
   drawFall(e,f){
     const k=Math.min(1,f*3.5)**2;
     at(e.x-e.dir*60*k,e.y-14*k,e.dir,1);ctx.globalAlpha=clamp((1-f)*5,0,1);
-    save();ctx.rotate(-1.5*k);chuvee(e,0);restore();speech(e,-95,2.6);restore();
+    save();ctx.rotate(-1.5*k);chuvee(e,0);restore();restore();
   }
 };
-function speech(e,y,length=1.5){
-  const t=time-(e.said??-9);if(t<0||t>length)return;
-  const p=1+.5*Math.exp(-t*13);
-  at(0,y,e.dir*p,p);ctx.globalAlpha*=clamp((length-t)*4,0,1);ctx.rotate(.02*sin(time*40)*Math.exp(-t*3));
-  inked(e.say,0,0,34,['#ffffff','#ffe08a','#ff6a2a'],'#330a05');restore();
-}
 function chuvee(e,h){
   const ai=e.ai,wind=ai==='wind',fling=ai==='throw'||ai==='swing',k=u(e),walk=ai==='idle'&&e.vx?sin(e.walk):0;
   const skin='#b97a50',dark='#8d5535',loud=ai==='taunt'&&time-(e.said??-9)<1;
@@ -288,7 +283,6 @@ function chuvee(e,h){
     if(t<.9){at(36+t*190,-112-t*130+t*t*300);ctx.rotate(t*15);line(-7,0,6,0,ivory,3.4);circle(7,0,2.2,'#ff6a2a');restore();}
   }
   restore();restore();
-  if(!e.life)speech(e,-212);
   function arm(x,y,ex,ey,hx,hy,item){
     line(x,y,ex,ey,ink,19);line(ex,ey,hx,hy,ink,17);line(x,y,ex,ey,skin,14.5);line(ex,ey,hx,hy,skin,12.5);
     circle(ex,ey,6.4,skin);line(mix(x,ex,.35)-4,mix(y,ey,.35),mix(x,ex,.35)+4,mix(y,ey,.35)+3,'#33505a',2.4);line(mix(x,ex,.6)-4,mix(y,ey,.6)+2,mix(x,ex,.6)+4,mix(y,ey,.6)-2,'#33505a',2.4);
