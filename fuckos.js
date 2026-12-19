@@ -9,10 +9,10 @@ foes.fuckos={name:'FUCKOS GYEREK',boss:true,hp:270,body:[34,140],sight:560,still
   tick(e,dt){
     const dx=hero.x-e.x,dist=Math.abs(dx);
     if(!e.started){e.started=true;e.n=0;faceHero(e);say(e,'Nyami, joghurt!',1.9);setAi(e,'yoghurt',2.1,'slurp');return;}
-    if(!e.big&&e.hp<=e.max*.5&&['idle','rest','finger'].includes(e.ai)){e.big=true;faceHero(e);setAi(e,'flash',1.9,'flashbulb');return;}
+    if(!e.big&&e.hp<=e.max*.5&&['idle','rest','finger','west'].includes(e.ai)){e.big=true;faceHero(e);setAi(e,'flash',1.9,'flashbulb');return;}
     if(e.ai==='yoghurt'){
       if(e.timer<=0){e.messy=true;say(e,'More!',1.5);setAi(e,'more',1.4,'more');}
-    }else if(e.ai==='more'||e.ai==='finger'||e.ai==='cough'||e.ai==='flash'){
+    }else if(e.ai==='more'||e.ai==='finger'||e.ai==='west'||e.ai==='cough'||e.ai==='flash'){
       if(e.ai==='flash'&&u(e)>.35&&!e.popped){e.popped=true;flash=.39;shake=6;}
       if(e.ai==='cough'&&Math.random()<dt*16)burst(e.x+e.dir*26,e.y-118,'#8b9299',2,70);
       if(e.timer<=0)setAi(e,'idle',0);
@@ -57,7 +57,10 @@ foes.fuckos={name:'FUCKOS GYEREK',boss:true,hp:270,body:[34,140],sight:560,still
   draw:fuckos,drawFall:(e,f)=>topple(e,f,fuckos)
 };
 // Both hands up, the message is clear. This is the time to hit him.
-function taunt(e){if(scene!=='play'||e.ai==='rest')return;faceHero(e);if(e.n%3===0)say(e,'More!',1);setAi(e,'finger',e.big?1.15:1.35,'taunt');}
+function taunt(e){if(scene!=='play'||e.ai==='rest')return;faceHero(e);
+  // Now and then he shows where he thinks he comes from, with a wink.
+  if(e.n%3===2){say(e,'West Side!',1.3);setAi(e,'west',e.big?1.3:1.5,'taunt');return;}
+  if(e.n%3===0)say(e,'More!',1);setAi(e,'finger',e.big?1.15:1.35,'taunt');}
 // Every second bullet flies low, so it has to be jumped. The others can be rolled through too.
 function shoot(e){
   setAi(e,'fire',e.left===1?.45:.34,'pew');
@@ -82,9 +85,16 @@ function middleFinger(x,y,s=1,turn=0){
   line(0,-4,0,-22,ink,9);line(0,-4,0,-21,skin,5.4);
   shape('M-9 -7Q-9 -11 -4 -10H5Q10 -11 10 -6V5Q4 11 -7 8Z',skin,ink,2);line(-4,-9,-4,-2,skinDark,1.4);line(4,-9,4,-2,skinDark,1.4);line(-8,1,3,1,skinDark,1.4);restore();
 }
+// Four fingers up, the middle two crossed: a W.
+function westSide(x,y,s=1,turn=0){
+  at(x,y,s);ctx.rotate(turn);
+  const fingers=[[-7,-5,-17,-25],[7,-5,17,-25],[3,-6,-5,-28],[-3,-6,5,-28]];
+  for(const [a,b,c,d] of fingers){line(a,b,c,d,ink,8);line(a,b,c,d,skin,4.8);}
+  shape('M-10 -7Q0 -12 10 -7L9 6Q0 11 -9 6Z',skin,ink,2);line(-7,3,5,-1,ink,7);line(-7,3,5,-1,skin,4);restore();
+}
 function fuckos(e){
   const ai=e.ai,k=u(e),run=ai==='idle'&&Math.abs(e.vx)>20,gas=e.move==='gas'&&(ai==='wind'||ai==='swing');
-  const grow=e.big?ai==='flash'?ease(clamp((k-.35)/.5,0,1)):1:0,wide=grow*(1+.04*sin(time*9)),flip=ai==='finger'||ai==='more';
+  const grow=e.big?ai==='flash'?ease(clamp((k-.35)/.5,0,1)):1:0,wide=grow*(1+.04*sin(time*9)),flip=ai==='finger'||ai==='more',west=ai==='west';
   at(0,ground-e.y);groundShadow(54+26*wide);restore();
   if(!e.active){loiter(e);return;}
   const bob=run?3*Math.abs(sin(e.walk)):1.2*sin(time*3),air=ai==='jump';
@@ -96,20 +106,21 @@ function fuckos(e){
   }
   if(wide>.3)at(0,0,e.dir,1),label('05',-e.dir*16,-34,15+4*wide,'#f0c75e',0,'"Arial Black",Arial'),restore();
   at(0,-56-bob);
-  ctx.rotate(ai==='cough'?.42+.08*sin(time*21):gas?ai==='swing'?.12:-.16*k:ai==='swing'?-.22:run?.14:flip?-.07:0);
+  ctx.rotate(ai==='cough'?.42+.08*sin(time*21):gas?ai==='swing'?.12:-.16*k:ai==='swing'?-.22:run?.14:flip?-.07:west?-.1+.03*sin(time*6):0);
   box(-25-3*wide,-2,52+6*wide,8,'#15181e');box(-3,-5,9,9,'#f0c75e');
-  const far=flip?[-34,-58,-40,-84]:gas?[8,-30,28,-58]:ai==='cough'?[-8,-18,10,-8]:run?[-24,-28,-14,-10+9*sin(e.walk)]:ai==='flash'?[-38,-52,-30,-78]:[-25,-28,-16,-8];
+  const far=west?[-34,-34,-18,-14]:flip?[-34,-58,-40,-84]:gas?[8,-30,28,-58]:ai==='cough'?[-8,-18,10,-8]:run?[-24,-28,-14,-10+9*sin(e.walk)]:ai==='flash'?[-38,-52,-30,-78]:[-25,-28,-16,-8];
   limb([[-14,-52],far.slice(0,2),far.slice(2)],13,skinDark);
   // The shirt, with a bandana knotted over the letters.
   shape(shirt,vertical(-60,68,'#22252c','#15171c'),ink,2.6);
   at(0,-25,e.dir,1);label('2PAC',2,4,19,'#f5f2e8',0,'"Arial Black",Arial');shape('M-14 -13Q0 -20 14 -13L14 -8Q0 -14 -14 -8Z','#b3262e');shape('M13 -13l7 -3l-2 5l4 3l-8 -1Z','#b3262e');restore();
   shape('M-13 -58Q2 -32 16 -58',null,ink,6);shape('M-13 -58Q2 -32 16 -58',null,'#f0c75e',3.8);
   shape('M-12 -72V-58Q1 -51 14 -58V-72Z',skinDark,ink,2);
-  face(e,2,-82,{open:ai==='more'||ai==='cough'||ai==='swing'||gas&&ai==='swing',drink:ai==='yoghurt'?k:-1,puffed:gas&&ai==='wind'?k:0});
+  face(e,2,-82,{open:ai==='more'||ai==='cough'||ai==='swing'||gas&&ai==='swing',drink:ai==='yoghurt'?k:-1,puffed:gas&&ai==='wind'?k:0,wink:west&&k>.28&&k<.8});
   if(e.big&&ai!=='flash')crown(-116);
   if(flip)middleFinger(far[2],far[3],1.15,-.12+.1*sin(time*13));else circle(far[2],far[3],6.2,skinDark,ink,2);
   let near=[25,-30,32,-12];
   if(ai==='yoghurt'){const lift=sin(Math.min(1,k*1.5)*pi*.5);near=[30,-40+6*lift,mix(30,20,lift),mix(-32,-72,lift)];}
+  else if(west){const lift=ease(clamp(k*6,0,1));near=[mix(28,44,lift),mix(-32,-34,lift),mix(32,66,lift),mix(-12,-56,lift)];}
   else if(flip)near=[35,-58,44,-88];
   else if(e.move==='gun'&&(ai==='wind'||ai==='fire'))near=ai==='fire'?[32,-54,56-9*Math.max(0,1-k*3),-53-8*Math.max(0,1-k*3)]:[mix(26,32,k),-50,mix(16,56,k),mix(-18,-53,k)];
   else if(gas)near=ai==='wind'?[34,-60,26,-76]:[36,-52,40,-70];
@@ -122,7 +133,8 @@ function fuckos(e){
   if(ai==='yoghurt'){
     const tip=-1.5*clamp(k*1.7-.2,0,1);at(x+4,y-2);ctx.rotate(tip);
     shape('M-10 -15H10L7 12H-7Z','#f4a7bd',ink,2);box(-12,-18,24,4,'#e9e6df');at(0,0,e.dir,1);label('JOGI',0,-1,8.5,'#8d2440',0,'"Arial Black",Arial');restore();restore();circle(x,y+2,6,skin,ink,2);
-  }else if(flip)middleFinger(x,y,1.3,.1+.1*sin(time*13+1));
+  }else if(west)westSide(x,y,1.45,.14+.12*sin(time*8));
+  else if(flip)middleFinger(x,y,1.3,.1+.1*sin(time*13+1));
   else if(e.move==='gun'&&(ai==='wind'||ai==='fire')){
     // Two fingers held sideways, thumb for a hammer.
     at(x,y);ctx.rotate(ai==='fire'?-.5*Math.max(0,1-k*3):0);
@@ -154,7 +166,7 @@ function loiter(e){
   limb([[14,-52],[28,-36],[30,-56]],13.5,skin);shape('M22 -74H42L39 -50H25Z','#f4a7bd',ink,2);box(20,-77,24,4,'#e9e6df');circle(31,-56,6,skin,ink,2);restore();
 }
 // A round, sleepy face with a double chin, thin moustache and a flat cap. He should have left school ten years ago.
-function face(e,x,y,{open,drink=-1,puffed=0}){
+function face(e,x,y,{open,drink=-1,puffed=0,wink=false}){
   at(x,y);ctx.rotate(drink>=0?-.35*clamp(drink*2,0,1):0);
   shape('M-18 8Q-15 24 3 25Q20 24 21 9Z',skinDark,ink,2.2);
   shape('M-19 -5Q-19 -22 2 -22Q21 -21 21 -5L24 2L21 5Q25 12 18 17Q10 21 0 20Q-18 19 -20 7Z',skin,ink,2.3);
@@ -162,7 +174,7 @@ function face(e,x,y,{open,drink=-1,puffed=0}){
   shape('M-22 -7Q-24 -27 2 -28Q22 -28 25 -13Q31 -11 33 -7Q22 -5 14 -9Q-4 -13 -22 -7Z','#b3262e',ink,2.2);shape('M-20 -11Q0 -18 24 -12',null,'#8d1d25',2);circle(2,-28,2.2,'#8d1d25',ink,1);
   circle(-12,3,4.2,skin,skinDark,1.6);circle(-12,8.5,2.2,'#f0c75e');
   // Heavy lids, one of them lower than the other.
-  for(const [a,lid] of [[6,0],[16,1.2]]){circle(a,-2,3.6,'#fff',ink,.8);circle(a+1,-1,1.7,ink);shape('M'+(a-4)+' '+(-1.6+lid)+'Q'+(a-4)+' -6.4 '+a+' -6.4Q'+(a+4)+' -6.4 '+(a+4)+' '+(-1.6+lid)+'Z',skinDark,ink,.8);}
+  for(const [a,lid] of [[6,0],[16,1.2]]){if(wink&&a===16){shape('M11.5 -3Q16 2.5 20.5 -3',null,ink,2.4);line(20,-3,23,-5,ink,1.8);line(12,-6.5,20,-5,skinDark,2);jewel(31,-12,5,'#fff6c8');continue;}circle(a,-2,3.6,'#fff',ink,.8);circle(a+1,-1,1.7,ink);shape('M'+(a-4)+' '+(-1.6+lid)+'Q'+(a-4)+' -6.4 '+a+' -6.4Q'+(a+4)+' -6.4 '+(a+4)+' '+(-1.6+lid)+'Z',skinDark,ink,.8);}
   shape('M11 0Q16 3 14.5 5.5Q11 7 8.5 5',null,skinDark,2.2);
   if(open)shape('M5 10Q12 7.5 19 10Q19 17 12 17Q5 17 5 10Z','#4b1010',ink,1.4);else shape('M6 12.5Q12 10.5 18 12.5Q12 16.5 6 12.5Z','#7a4034',ink,1);
   line(5,9.2,11,7.8,'#1d1410',1.6);line(13,7.8,19,9.2,'#1d1410',1.6);shape('M9 18.5H15L12 21.5Z','#1d1410');

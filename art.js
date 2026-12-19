@@ -1,7 +1,7 @@
 const ink='#070b12', gold='#d3b480', ivory='#efe9d9';
 const sky=new Image(), tower=new Image(), logo=new Image(), kitchen=new Image();
 kitchen.src='konyha.png';
-sky.src='egbolt.png';tower.src='torony.png';logo.src='vajda-studios.svg';
+sky.src='egbolt.png';tower.src='torony.png';logo.src='ila-studios.svg';
 const pi=Math.PI,sin=Math.sin,cos=Math.cos;
 const randomAt=i=>{const f=sin(i*78.23+47.172)*43758.54;return f-Math.floor(f);};
 const save=()=>ctx.save(),restore=()=>ctx.restore();

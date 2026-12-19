@@ -1,33 +1,31 @@
 // Stage 5: Crow Town, seen from above. An old farmer lends the hero his yellow Hummer, the radio raps,
 // and the town is clear once every crow has been run over.
 (()=>{
-const land=4,size=[2700,2060],road='#23262c',topSpeed=470;
+const land=4,size=[1860,1300],road='#23262c',topSpeed=470;
 // Everything that stops a car: x, y, width, height, how tall it is, its colour and what its roof says.
 const houses=[
-  [234,234,210,322,.34,'#6b4a3f','KOCSMA'],[500,234,226,150,.24,'#4f5a63'],
-  [1004,234,390,170,.2,'#3f6b5d','HOLLÓ ABC'],[1520,234,136,322,.5,'#5b5468'],
-  [1934,234,160,322,.62,'#7a7468','PANEL A'],[2306,234,160,322,.62,'#7a7468','PANEL B'],
-  [234,834,492,130,.28,'#5a4a56'],[234,1080,190,146,.3,'#6b4a3f','GUMIS'],[560,1080,166,146,.22,'#4f5a63'],
-  [2230,834,236,150,.2,'#8a3a32','BENZINKÚT'],
-  [300,1530,210,250,.4,'#59606b','TEMPLOM'],
-  [1004,1504,652,210,.3,'#8a5a30','ISKOLA']
+  [234,234,130,290,.34,'#6b4a3f','KOCSMA'],[460,234,146,150,.22,'#3f6b5d','HOLLÓ ABC'],
+  [234,804,140,262,.4,'#59606b','TEMPLOM'],[470,804,136,262,.3,'#8a5a30','ISKOLA'],
+  [1500,250,180,120,.22,'#8a3a32','PAJTA']
 ].map(([x,y,w,h,tall,c,name])=>({x,y,w,h,tall,c,name}));
-const trees=[[1060,880],[1180,1190],[1330,860],[1480,1200],[1610,900],[1600,1150],[1050,1060],[610,1540],[680,1640],[590,1780],[2200,300],[2200,480],[1940,1180]].map(([x,y])=>({x:x-13,y:y-13,w:26,h:26,tree:true,tall:.2}));
-const pond={x:1270,y:985,w:130,h:90};
+const trees=[[533,470],[1320,1225]].map(([x,y])=>({x:x-13,y:y-13,w:26,h:26,tree:true,tall:.2}));
 const fence=[[-200,-200,size[0]+400,200],[-200,size[1],size[0]+400,200],[-200,0,200,size[1]],[size[0],0,200,size[1]]].map(([x,y,w,h])=>({x,y,w,h}));
-const solids=[...houses,...trees,pond,...fence];
-// Blocks with pavement around them. Between them runs the road.
-const blocks=[];
-for(const [y,h] of [[190,410],[790,480],[1460,410]])for(const [x,w] of [[190,580],[960,740],[1890,620]])blocks.push({x,y,w,h});
+const solids=[...houses,...trees,...fence];
+// Two blocks of town in the west, with pavement around them. Between them runs the road.
+const townEdge=830,street=665,track=1320;
+const blocks=[[190,380],[760,350]].map(([y,h])=>({x:190,y,w:460,h}));
 const lamps=blocks.flatMap(b=>[[b.x+8,b.y+8],[b.x+b.w-8,b.y+b.h-8],[b.x+b.w-8,b.y+8],[b.x+8,b.y+b.h-8]]);
-// The farmer's corn. The car flattens it.
-const field={x:1924,y:1494,w:552,h:342};
-const junk=[[780,640,'bin'],[930,720,'cone'],[900,760,'cone'],[1180,470,'bin'],[1430,500,'box'],[1400,540,'box'],[1300,480,'box'],[470,470,'bin'],[560,470,'box'],[600,510,'box'],[180,900,'hydrant'],[1720,1180,'hydrant'],[1230,1160,'bench'],[1450,880,'bench'],[1180,940,'bench'],
-  [2020,900,'cone'],[2080,960,'cone'],[2030,1030,'cone'],[2330,1100,'bin'],[1740,1480,'hydrant'],[1000,1780,'bin'],[1330,1790,'bench'],[1560,1790,'bench'],[640,1330,'box'],[690,1370,'box'],[860,1330,'cone'],[2140,600,'bin']];
+// The farmer's corn covers the rest, with two dirt tracks across. The car flattens it.
+const fields=[[850,50,420,500],[1370,50,440,500],[850,770,420,480],[1370,770,440,480]].map(([x,y,w,h])=>({x,y,w,h}));
+const barn=houses.at(-1),inYard=(x,y)=>x>barn.x-45&&x<barn.x+barn.w+45&&y>barn.y-45&&y<barn.y+barn.h+75;
+// Nitro bottles: one at the end of the main street, one at the bottom of the corn. They come back after a while.
+const bottles=[[930,street],[track,1090]],nitroTime=2.4,nitroBack=12;
+const junk=[[700,240,'bin'],[760,500,'cone'],[730,530,'cone'],[420,470,'bin'],[610,440,'box'],[150,540,'hydrant'],[690,790,'hydrant'],[420,1090,'bench'],[540,1090,'bench'],[130,820,'bin'],[770,1180,'box'],[740,1210,'box'],
+  [1060,180,'scarecrow'],[1600,480,'scarecrow'],[1060,1010,'scarecrow'],[1600,1010,'scarecrow'],[1450,570,'bale'],[1500,585,'bale'],[1270,300,'bale'],[1370,860,'bale'],[1120,760,'bale'],[1720,400,'bale']];
 // Plain crows run away, the fierce ones dive at the car.
-const flock=[[700,690],[880,520],[1130,520],[1300,690],[1460,450],[1800,420],[1990,690],[2150,390],[1150,1120],[1440,960],[1800,1000],[2080,1120],[880,1180],[480,1030],[880,1650],[1330,1950],[2020,1600],[2150,1740],[2290,1580],[2400,1750],[1800,1750]];
-const angry=[[1280,100],[2600,700],[1600,1360],[2200,1660],[90,1330]];
-let car,marks,stains,props,floats,corn,bar=0;
+const flock=[[740,300],[560,1200],[95,950],[950,200],[1150,420],[1430,170],[1740,470],[950,900],[1150,1130],[1480,1000],[1720,1150]];
+const angry=[[1320,110],[1770,665],[1560,860]];
+let car,marks,stains,props,floats,corn,nitros,bar=0;
 // The farmer tells his story once in a run, not after every death.
 let told=null;
 
@@ -37,11 +35,12 @@ lands[land]={
   help:[['A  /  D','Kormány'],['↑  /  W','Gáz'],['↓  /  S','Fék és tolatás'],['Shift','Kézifék, csúszáshoz'],['Space','Duda: megdermednek tőle a varjak'],['E','Szerelés gyógyitalból']],
   touchHelp:[['Bal hüvelykujj oldalra','Kormány'],['Bal hüvelykujj lefelé','Fék és tolatás'],['Duda','Megdermednek a varjak'],['Kézifék nyomva tartva','Csúszás'],['Ital','Szerelés']],
   enter(){
-    car={a:0,vx:0,vy:0,steer:0,speed:0,slide:0,honk:-9,bump:0,chain:0,last:-9,beat:0,born:time,count:flock.length+angry.length,cx:640,cy:695,intro:told===hero?0:introTime};
+    car={a:0,vx:0,vy:0,steer:0,speed:0,slide:0,honk:-9,bump:0,chain:0,last:-9,beat:0,born:time,count:flock.length+angry.length,nitro:0,cx:640,cy:street,intro:told===hero?0:introTime};
     told=hero;
     marks=[];stains=[];floats=[];props=junk.map(([x,y,kind])=>({x,y,kind}));joint=null;
-    corn=[];for(let y=field.y+22;y<field.y+field.h;y+=30)for(let x=field.x+18;x<field.x+field.w;x+=27)corn.push({x:x+rand(0,9),y:y+rand(0,9)});
-    Object.assign(hero,{x:420,y:695,vx:0,vy:0,dash:0,cut:0,heal:0,parry:0,slow:0,burn:0,flat:0,stun:0});
+    nitros=bottles.map(([x,y])=>({x,y,wait:0}));
+    corn=[];for(const f of fields)for(let y=f.y+18;y<f.y+f.h;y+=32)for(let x=f.x+14;x<f.x+f.w-8;x+=34)if(!inYard(x,y))corn.push({x:x+rand(0,11),y:y+rand(0,9),kind:corn.length%cornKinds});
+    Object.assign(hero,{x:320,y:street,vx:0,vy:0,dash:0,cut:0,heal:0,parry:0,slow:0,burn:0,flat:0,stun:0});
     camera(1);
     return [...flock,...angry].map(([x,y],i)=>Object.assign(enemy(x,'varju'),{y,fierce:i>=flock.length,turnTo:rand(-Math.PI,Math.PI),z:0,timer:rand(.5,3)}));
   },
@@ -86,17 +85,19 @@ function hurtCar(from,amount){
 function steerCar(dt){
   const turn=+held('KeyD','ArrowRight')- +held('KeyA','ArrowLeft'),gas=held('KeyW','ArrowUp'),brake=held('KeyS','ArrowDown'),hand=held('ShiftLeft','ShiftRight','KeyK');
   let c=Math.cos(car.a),s=Math.sin(car.a),fwd=car.vx*c+car.vy*s,side=car.vy*c-car.vx*s;
-  const top=topSpeed*hero.pace;
-  if(gas)fwd+=fwd<0?900*dt:(530-470*fwd/top)*dt;
+  const top=topSpeed*hero.pace*(car.nitro>0?1.55:1);
+  if(car.nitro>0){car.nitro-=dt;fwd=Math.min(top,fwd+1500*dt);}
+  else if(fwd>top)fwd=Math.max(top,fwd-500*dt);
+  if(gas&&fwd<top)fwd=Math.min(top,fwd+(fwd<0?900*dt:(530-470*fwd/top)*dt));
   if(brake)fwd=fwd>15?fwd-820*dt:Math.max(-190,fwd-330*dt);
   if(!gas&&!brake)fwd*=Math.exp(-.7*dt);
   if(hand)fwd*=Math.exp(-1.1*dt);
-  fwd=Math.min(fwd,top);
+  if(car.nitro>0)fwd=Math.min(fwd,top);
   // Feathers on the road are as good as ice.
   car.feathers=stains.some(p=>Math.hypot(p.x-hero.x,p.y-hero.y)<58);
   side*=Math.exp(-(hand?1.5:car.feathers?2.2:6.5)*dt);
   car.steer=mix(car.steer,turn,1-Math.exp(-12*dt));
-  car.a+=car.steer*2.75*clamp(Math.abs(fwd)/150,0,1)*Math.sign(fwd)*(hand?1.45:1)*(1-.22*Math.abs(fwd)/top)*dt;
+  car.a+=car.steer*2.75*clamp(Math.abs(fwd)/150,0,1)*Math.sign(fwd)*(hand?1.45:1)*(1-.22*Math.min(1,Math.abs(fwd)/top))*dt;
   // The speed keeps its old direction for a moment, that is what makes the car slide.
   car.vx=c*fwd-s*side;car.vy=s*fwd+c*side;
   hero.x+=car.vx*dt;hero.y+=car.vy*dt;
@@ -135,11 +136,12 @@ function splat(e){
   shake=Math.max(shake,5);freeze=.03;audio.fx('splat');
 }
 function tickCrow(e,dt){
-  const dx=hero.x-e.x,dy=hero.y-e.y,dist=Math.hypot(dx,dy),speed=Math.hypot(car.vx,car.vy),few=enemies.length<=6;
+  const dx=hero.x-e.x,dy=hero.y-e.y,dist=Math.hypot(dx,dy),speed=Math.hypot(car.vx,car.vy),few=enemies.length<=4;
   const go=(a,v)=>{e.x+=Math.cos(a)*v*dt;e.y+=Math.sin(a)*v*dt;};
   e.timer-=dt;
   const [ahead,right]=seen(e),touching=Math.abs(ahead)<70&&Math.abs(right)<38;
-  if(touching&&(e.ai==='dive'?ahead>20&&car.speed>170:speed>85)){splat(e);return;}
+  // With nitro nothing stops the car.
+  if(touching&&(car.nitro>0||(e.ai==='dive'?ahead>20&&car.speed>170:speed>85))){splat(e);return;}
   if(e.ai==='dive'){
     e.z=34*Math.sin(clamp(1-e.timer/e.wind,0,1)*Math.PI);go(e.turnTo,600);
     if(touching&&!e.hit){e.hit=true;if(hurtCar(e,10)){audio.fx('peck');car.vx*=.6;car.vy*=.6;}}
@@ -179,10 +181,14 @@ function tick(dt){
   if(!hero.wait)hero.stamina=Math.min(hero.full,hero.stamina+hero.regen*dt);
   steerCar(dt);
   for(const e of enemies){if(e.hp>0)tickCrow(e,dt);if(scene!=='play')return;}
+  for(const n of nitros){
+    n.wait=Math.max(0,n.wait-dt);const [x,y]=seen(n);
+    if(!n.wait&&Math.abs(x)<84&&Math.abs(y)<52){n.wait=nitroBack;car.nitro=nitroTime;shake=Math.max(shake,5);audio.fx('nitro');float(n.x,n.y-40,'NITRO!','#7fe3ff');burst(n.x,n.y,'#7fe3ff',26,260);}
+  }
   for(const p of props){
     if(p.hit){p.hit+=dt;continue;}
     const [x,y]=seen(p);
-    if(Math.abs(x)<70&&Math.abs(y)<40){p.hit=.001;p.vx=car.vx;p.vy=car.vy;car.vx*=.9;car.vy*=.9;audio.fx(p.kind==='hydrant'?'splash':'crash');burst(p.x,p.y,p.kind==='hydrant'?'#bfe8ff':'#c99a5c',18,220);shake=Math.max(shake,3);}
+    if(Math.abs(x)<70&&Math.abs(y)<40){p.hit=.001;p.vx=car.vx;p.vy=car.vy;car.vx*=.9;car.vy*=.9;audio.fx(p.kind==='hydrant'?'splash':'crash');burst(p.x,p.y,p.kind==='hydrant'?'#bfe8ff':p.kind==='bale'?'#e0bd55':'#c99a5c',18,220);shake=Math.max(shake,3);}
   }
   props=props.filter(p=>!p.hit||p.kind==='hydrant'||p.hit<.8);
   for(const p of corn)if(!p.flat){const [x,y]=seen(p);if(Math.abs(x)<66&&Math.abs(y)<34){p.flat=true;p.a=car.a;if(Math.random()<.3)burst(p.x,p.y,'#d9b84a',3,120);}}
@@ -205,16 +211,15 @@ const oval=(x,y,rx,ry,turn,c,stroke,w=1)=>{ctx.beginPath();ctx.ellipse(x,y,rx,ry
 const up=(x,y,h)=>[x+(x-car.cx)*h,y+(y-car.cy)*h];
 const near=(b,r=420)=>b.x<car.cx+halfW+r&&b.x+(b.w||0)>car.cx-halfW-r&&b.y<car.cy+halfH+r&&b.y+(b.h||0)>car.cy-halfH-r;
 const lighter=(c,k)=>'#'+[1,3,5].map(i=>Math.round(clamp(parseInt(c.slice(i,i+2),16)*k,0,255)).toString(16).padStart(2,'0')).join('');
-const onRoad=(x,y,tall)=>blocks.every(b=>tall?y<b.y-8||y>b.y+b.h+8:x<b.x-8||x>b.x+b.w+8);
 function grass(x,y,w,h){
   box(x,y,w,h,'#22362a');
   for(let i=0;i<w*h/2600;i++){const gx=x+8+randomAt(i+x)*(w-16),gy=y+12+randomAt(i+y+7)*(h-16);line(gx,gy,gx+4,gy-9,i%2?'#37553d':'#2c4634',2.4);}
 }
 function streets(){
   box(-900,-900,size[0]+1800,size[1]+1800,'#0c1512');box(0,0,...size,road);
-  for(let i=0;i<150;i++)circle(randomAt(i)*size[0],randomAt(i+500)*size[1],3+randomAt(i+90)*13,i%3?'#1d2026':'#2a2e35');
-  for(const y of [95,695,1365,1965])for(let x=30;x<size[0];x+=74)if(!onRoad(x+18,y))box(x,y-2.5,38,5,'#c9b465a0');
-  for(const x of [95,865,1795,2605])for(let y=30;y<size[1];y+=74)if(!onRoad(x,y+18,true))box(x-2.5,y,5,38,'#c9b465a0');
+  for(let i=0;i<60;i++)circle(randomAt(i)*townEdge,randomAt(i+500)*size[1],3+randomAt(i+90)*13,i%3?'#1d2026':'#2a2e35');
+  for(const y of [95,street,1205])for(let x=215;x<620;x+=74)box(x,y-2.5,38,5,'#c9b465a0');
+  for(const x of [95,740])for(const [from,to] of [[215,550],[785,1090]])for(let y=from;y<to;y+=74)box(x-2.5,y,5,38,'#c9b465a0');
   for(const b of blocks){
     for(let i=0;i<7;i++){if(b.x>500)box(b.x-180+i*25,b.y+b.h-56,14,44,'#d7d7cf70');if(b.y>500)box(b.x+b.w-56,b.y-180+i*25,44,14,'#d7d7cf70');}
     box(b.x-5,b.y-5,b.w+10,b.h+10,'#0f1114');box(b.x,b.y,b.w,b.h,'#565b60');box(b.x+5,b.y+5,b.w-10,b.h-10,'#474c51');
@@ -222,27 +227,35 @@ function streets(){
     for(let i=1;i<b.h/46;i++){line(b.x,b.y+i*46,b.x+34,b.y+i*46,'#383c41',2);line(b.x+b.w-34,b.y+i*46,b.x+b.w,b.y+i*46,'#383c41',2);}
     box(b.x+34,b.y+34,b.w-68,b.h-68,'#34383d');
   }
-  grass(994,824,672,412);grass(540,1494,196,342);grass(2118,224,164,342);
-  // The park: paths and the pond.
-  for(const [a,b] of [[[994,1030],[1260,1030]],[[1410,1030],[1666,1030]],[[1335,824],[1335,975]],[[1335,1085],[1335,1236]]])line(...a,...b,'#6d6250',34);
-  shape('M1262 1030Q1262 975 1335 975Q1410 975 1410 1030Q1410 1085 1335 1085Q1262 1085 1262 1030Z','#17384d','#8b8f90',8);
-  for(let i=0;i<4;i++){const f=(time*.4+i/4)%1;ctx.globalAlpha=1-f;oval(1300+i*24,1015+i%2*30,f*18,f*9,0,null,'#9cd3e6',1.5);}
-  ctx.globalAlpha=1;
-  // Car parks in front of the shop and the school.
-  for(let i=0;i<8;i++){line(1014+i*54,430,1014+i*54,540,'#c9cdd0a0',3);line(1050+i*76,1745,1050+i*76,1830,'#c9cdd0a0',3);}
-  // Petrol station.
-  box(1950,850,236,330,'#3c4046');for(const y of [900,1010]){box(2040,y,60,22,'#20242a');box(2046,y+3,20,16,'#c23b30');box(2074,y+3,20,16,'#e6e2d4');}
-  // The ploughed earth under the corn.
-  box(field.x,field.y,field.w,field.h,'#3a2a1c');for(let y=field.y+14;y<field.y+field.h;y+=30)line(field.x,y,field.x+field.w,y,'#2a1d13',6);
+  grass(440,414,166,120);
+  // Out of town: grass verges, two dirt tracks with ruts, and the ploughed earth under the corn.
+  grass(townEdge,0,size[0]-townEdge,size[1]);
+  box(townEdge,street-85,size[0]-townEdge,170,'#4a3826');box(track-44,0,88,size[1],'#4a3826');
+  for(const i of [-1,1]){line(townEdge,street+i*24,size[0],street+i*24,'#37291b',13);line(track+i*22,0,track+i*22,size[1],'#37291b',11);}
+  for(let i=0;i<46;i++){const x=townEdge+randomAt(i)*(size[0]-townEdge);circle(x,street-76+randomAt(i+60)*152,2+randomAt(i+9)*5,i%2?'#5f4a33':'#33261a');}
+  for(const f of fields){
+    box(f.x-8,f.y-8,f.w+16,f.h+16,'#2a1d13');box(f.x,f.y,f.w,f.h,'#3a2a1c');for(let y=f.y+14;y<f.y+f.h;y+=32)line(f.x,y,f.x+f.w,y,'#2a1d13',6);
+  }
+  box(barn.x-40,barn.y-40,barn.w+80,barn.h+110,'#4a3826');
+  // The fence of the farmer.
+  for(const y of [12,size[1]-12]){line(townEdge+20,y,size[0]-10,y,'#7a5a38',5);for(let x=townEdge+20;x<size[0];x+=70)box(x-5,y-8,10,16,'#9a7448');}
+  line(size[0]-12,10,size[0]-12,size[1]-10,'#7a5a38',5);for(let y=20;y<size[1];y+=70)box(size[0]-20,y-5,16,10,'#9a7448');
   // Wet asphalt.
-  for(const [x,y,w] of [[300,700,90],[1080,690,70],[860,980,60],[1790,610,80],[1500,1370,100],[2600,1300,60],[700,1960,90]])oval(x,y,w,w*.35,.3,'#5d7f9c2e');
+  for(const [x,y,w] of [[300,690,90],[700,120,60],[730,960,70],[420,1230,80]])oval(x,y,w,w*.35,.3,'#5d7f9c2e');
+}
+// Hundreds of plants are in the picture at once, so each kind is painted only once.
+const cornKinds=6,leaves=[];
+function cornLeaves(kind){
+  if(leaves[kind])return leaves[kind];
+  const c=leaves[kind]=document.createElement('canvas'),g=c.getContext('2d');c.width=c.height=96;g.scale(2,2);g.translate(24,24);g.lineCap='round';
+  for(let i=0;i<5;i++){const a=i*1.257+kind*.9;g.strokeStyle=i%2?'#6f8a3c':'#4f6e30';g.lineWidth=5;g.beginPath();g.moveTo(0,0);g.lineTo(Math.cos(a)*18,Math.sin(a)*18);g.stroke();}
+  g.beginPath();g.arc(3,-2,5,0,7);g.fillStyle='#e6c04e';g.fill();g.strokeStyle=ink;g.lineWidth=1;g.stroke();
+  return c;
 }
 function cornPlant(p){
   if(p.flat){at(p.x,p.y);ctx.rotate(p.a);line(-16,0,18,0,'#8a7a38',4);line(-2,0,10,-8,'#6f7a34',3);circle(12,3,4,'#d9b84a');restore();return;}
-  const [x,y]=up(p.x,p.y,.07),w=.12*sin(time*2+p.x*.02);
-  line(p.x,p.y,x,y,'#4c5f2a',4);
-  for(let i=0;i<5;i++){const a=i*1.257+p.x+w;line(x,y,x+cos(a)*17,y+sin(a)*17,i%2?'#6f8a3c':'#4f6e30',5);}
-  circle(x+3,y-2,4.6,'#e6c04e',ink,1);
+  const [x,y]=up(p.x,p.y,.07),sway=1.6*sin(time*2+p.x*.02);
+  line(p.x,p.y,x,y,'#4c5f2a',4);ctx.drawImage(cornLeaves(p.kind),x-24+sway,y-24,48,48);
 }
 function house(b){
   const h=b.tall,[x0,y0]=up(b.x,b.y,h),[x1,y1]=up(b.x+b.w,b.y+b.h,h),walls=[];
@@ -264,7 +277,7 @@ function house(b){
   if(b.name==='TEMPLOM'){line(x0+w/2,y0+18,x0+w/2,y0+d-18,gold,12);line(x0+w*.25,y0+d*.35,x0+w*.75,y0+d*.35,gold,12);return;}
   for(let i=0;i<3;i++){const x=x0+w*(.12+.32*i),y=y0+(i%2?d-34:12);box(x,y,28,22,'#171b21');box(x+3,y+3,22,16,'#707980');line(x+6,y+8,x+22,y+8,'#3d444a',2);line(x+6,y+13,x+22,y+13,'#3d444a',2);}
   if(b.name){
-    const tall=d>w*1.2,s=Math.min(46,(tall?d:w)/b.name.length*1.05);
+    const tall=d>w*1.2,s=Math.min(40,(tall?d:w)/b.name.length*1.05);
     at(x0+w/2,y0+d/2);if(tall)ctx.rotate(-pi/2);
     const half=b.name.length*s*.42+12;box(-half,-s*.72,half*2,s*1.44,'#0a0e15');label(b.name,0,2,s,b.name==='ISKOLA'?'#ffd98c':'#f3ead2',1,'"Arial Black",Arial');restore();
   }
@@ -285,6 +298,8 @@ function junkItem(p){
   if(p.kind==='bin'){circle(0,0,15,'#59656b',ink,2.4);circle(0,0,10,'#2e363b','#8b969b',2);}
   else if(p.kind==='cone'){box(-11,-11,22,22,'#20242a');circle(0,0,9,'#e2602f',ink,1.6);circle(0,0,5.6,'#f4f0e4');circle(0,0,2.6,'#e2602f');}
   else if(p.kind==='box'){box(-17,-17,34,34,ink);box(-15,-15,30,30,'#a7793f');line(-15,0,15,0,'#e0c088',5);}
+  else if(p.kind==='bale'){circle(0,0,19,'#c99c3c',ink,2.4);for(const r of [13,7])circle(0,0,r,null,'#8f6a22',2);}
+  else if(p.kind==='scarecrow'){line(-27,0,27,0,ink,9);line(-26,0,26,0,'#8a5a30',5);shape('M-13 -8H13L16 12H-16Z','#8d2f2a',ink,2);for(const i of [-1,1])for(const j of [-1,0,1])line(i*25,0,i*33,j*6,'#e0bd55',2.4);circle(0,-3,13,'#c99c3c',ink,2);circle(0,-3,7,'#8f6a22',ink,1.4);}
   else if(p.kind==='bench'){for(const y of [-9,-1,7]){box(-28,y-3,56,7,ink);box(-27,y-2,54,5,'#8a5a30');}}
   else{circle(0,0,12,'#b3262e',ink,2.4);circle(0,0,5,'#f0c75e',ink,1.4);for(const i of [-1,1])box(i*13-4,-4,8,8,'#b3262e');}
   restore();
@@ -314,11 +329,19 @@ function topCrow(e){
   if(frozen)for(let i=0;i<3;i++){const a=time*6+i*2.1;circle(cos(a)*19,sin(a)*19,2.6,'#ffe48a');}
   restore();
 }
+function nitroBottle(n){
+  if(n.wait){if(n.wait<1.5)circle(n.x,n.y,30*(1-n.wait/1.5),null,'#7fe3ff',3);return;}
+  glow(n.x,n.y,95,'#3fc8ff80');circle(n.x,n.y,40+5*sin(time*5),null,'#7fe3ffb0',3);
+  at(n.x,n.y-4+4*sin(time*3),1.25);ctx.rotate(.3);
+  box(-6,-34,12,12,'#c8ced2');box(-11,-37,22,6,ink);shape('M-13 -18Q-13 -25 -6 -25H6Q13 -25 13 -18V22Q13 27 8 27H-8Q-13 27 -13 22Z','#2f8fe0',ink,2.6);
+  box(-13,-9,26,20,'#f2f6fa');label('N₂O',0,1,12,'#12467c',0,'"Arial Black",Arial');line(-8,-19,-8,-12,'#bfe6ff',3);restore();
+}
 // The Hummer. Yellow, square and as wide as the lane.
 function hummer(){
   const broken=hero.hp<hero.max*.35;
   at(hero.x,hero.y+5);ctx.rotate(car.a);box(-64,-34,128,70,'#00000070');restore();
   at(hero.x,hero.y);ctx.rotate(car.a);
+  if(car.nitro>0)for(const i of [-1,1]){const l=70+26*sin(time*47+i*2);glow(-80,i*15,60,'#3fc8ff90');shape('M-58 '+(i*15-9)+'Q-84 '+(i*15-13)+' '+(-58-l)+' '+i*15+'Q-84 '+(i*15+13)+' -58 '+(i*15+9)+'Z','#3fa8ff');shape('M-58 '+(i*15-5)+'L'+(-58-l*.6)+' '+i*15+'L-58 '+(i*15+5)+'Z','#e6fbff');}
   if(hero.inv>0&&sin(time*42)<0)ctx.globalAlpha=.55;
   for(const [x,front] of [[38,1],[-38,0]])for(const i of [-1,1]){at(x,i*30);if(front)ctx.rotate(car.steer*.45);box(-14,-7,28,14,ink);for(let j=0;j<4;j++)line(-10+j*7,-6,-10+j*7,6,'#3a4048',2);restore();}
   shape('M-58 -27Q-60 -30 -54 -30H52Q62 -28 62 -18V18Q62 28 52 30H-54Q-60 30 -58 27Z',vertical(-30,60,'#f6c545','#e0a21b','#a8700f'),ink,3);
@@ -354,8 +377,9 @@ function town(){
     for(let i=0;i<11;i++){const a=i*2.4;at(cos(a)*(12+i*2.6),sin(a)*(12+i*2.6));ctx.rotate(a*1.7);shape('M-10 0Q0 -6 10 0Q0 6 -10 0Z','#10141f','#5b6d8a',1);restore();}
     restore();
   }
-  for(const p of props)if(near(p))junkItem(p);
   for(const p of corn)if(!p.flat&&near(p,30))cornPlant(p);
+  for(const p of props)if(near(p))junkItem(p);
+  for(const n of nitros)nitroBottle(n);
   for(const e of enemies)if(!e.z&&near(e))topCrow(e);
   beams();
   if(time-car.honk<.5){const k=(time-car.honk)*2;ctx.globalAlpha=1-k;for(let i=0;i<3;i++)circle(hero.x,hero.y,330*Math.max(0,k-i*.12),null,'#ffe08a',5);ctx.globalAlpha=1;}
@@ -392,8 +416,8 @@ function dashboard(){
   }
   if(cleared){
     save();ctx.globalAlpha=clamp(gateTime*3,0,1);box(0,250,W,150,vertical(250,150,'transparent','#02050bdd','transparent'));
-    inked('A VÁROS TISZTA',640,312,62,['#fff6d8','#ffd23f','#e2602f'],'#1a0a04');label('Irány az iskola!',640,366,25,ivory,2);restore();
-  }else if(time-car.born<6)label('Üsd el az összes varjút! A vörös szemű visszatámad.',640,600,touch.on?25:22,ivory,1);
+    inked('TISZTA A KUKORICÁS',640,312,62,['#fff6d8','#ffd23f','#e2602f'],'#1a0a04');label('Irány az iskola!',640,366,25,ivory,2);restore();
+  }else if(time-car.born<6)label('Üsd el a varjakat a kukoricásban! A vörös szemű visszatámad, a kék palack nitro.',640,600,touch.on?25:22,ivory,1);
 }
 
 // --- The story: the farmer, his corn and his car, seen from the side ---
@@ -516,6 +540,7 @@ audio.extend(({noise,note,bell,out,context})=>{
     splat(t){noise(900,'lowpass',.9,.2,.002,t);noise(3400,'bandpass',.3,.16,.004,t);note(190,.45,.2,.002,t,'sine',48);caw(t+.03,.6);},
     caw(t){caw(t,1);},
     peck(t){noise(1800,'bandpass',.6,.1,.001,t);note(420,.16,.2,.002,t,'triangle',150);},
+    nitro(t){noise(900,'bandpass',.7,1.1,.02,t);noise(5200,'highpass',.3,1.6,.05,t);note(90,.35,1.4,.03,t,'sawtooth',420);},
     crash(t){noise(700,'lowpass',.8,.35,.002,t);noise(3000,'bandpass',.3,.25,.002,t);for(const f of [310,470,720])note(f,.09,.4,.002,t,'triangle',f*.8);},
     wrench(t){for(let i=0;i<4;i++)note(1300+i%2*300,.1,.08,.002,t+i*.11,'triangle');bell(392,.07,t+.45);},
     keys(t){for(let i=0;i<6;i++)note(2100+i%3*420,.07,.09,.002,t+i*.07,'triangle');},
