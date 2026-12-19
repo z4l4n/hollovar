@@ -2,13 +2,15 @@
 (()=>{
 const land=5,begin=()=>gates[land-1];
 lands[land]={
-  rain:false,joint:655,grace:1440,hint:'Csitt! Itt még a sajt is résen van.',
+  rain:false,joint:655,hint:'Csitt! Itt még a sajt is résen van.',
   enter(left,right){
     shelf(left+430,left+600,92);shelf(left+722,left+884,176);shelf(left+1004,left+1166,250,true);
+    foes.rider?.trap.set(left);
     return [enemy(left+575,'rat'),enemy(left+835,'cheese'),enemy(left+1120,'rat'),enemy(left+1345,'cheese'),
       enemy(right-330,foes.rider?'rider':'heavy')];
   },
-  sky,floor,back,front
+  usable:()=>foes.rider?.trap.usable()?'Kar':'',use:()=>foes.rider?.trap.use(),
+  sky,floor,back(){back();foes.rider?.trap.back();},front(){front();foes.rider?.trap.front();}
 };
 
 // Scurries in low, stabs with a stolen fork and hops out of reach. Wounded rats stab twice.
@@ -317,14 +319,6 @@ function floor(){
   for(let x=Math.floor(camX/480)*480;x<camX+W;x+=480)ctx.drawImage(slab,x,ground,480,260);
 }
 const seen=(x,w)=>x+w>camX-20&&x-w<camX+W+20;
-function barrel(x,y,s=1){
-  at(x,y,s);
-  shape('M-29 0Q-41 -42 -29 -84H29Q41 -42 29 0Z',vertical(-84,84,'#7d5a3c','#553a2a','#2a1d1a'),ink,3);
-  for(const i of [-16,-2,13])shape('M'+i+' -83Q'+i*1.34+' -42 '+i+' -1',null,'#1f1513',2);
-  for(const b of [-71,-20])shape('M-33 '+b+'Q0 '+(b+7)+' 33 '+b,null,'#626b75',7);
-  shape('M-26 -78Q-35 -42 -27 -8',null,'#c8976640',3);
-  at(0,-84,1,.2);circle(0,0,29,'#3a281f',ink,4);circle(0,0,22,null,'#8a654670',3);restore();restore();
-}
 // Garlic, ham and sausages hang on ropes.
 function larder(x,y,k){
   if(!seen(x,90))return;
@@ -355,6 +349,7 @@ function back(){
   if(on(300,90)){barrel(268,0);barrel(334,0,.86);tallWheel(270,-88,22,0,2.6,.2);}
   // Wheels ripen on the boards under every shelf.
   ledges.forEach((l,i)=>{
+    if(l.firm)return;
     const a=l.left-left,w=l.right-l.left,h=ground-l.y;
     if(!on(a+w/2,w))return;
     for(let j=0;j*62<h-40;j++){

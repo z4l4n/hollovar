@@ -109,8 +109,7 @@ const touch=(()=>{
     if(scene==='gift'){
       const i=[0,1,2].find(i=>Math.abs(x-(317+i*323))<=158&&y>=225&&y<=550);
       if(i!=null)choose(i);
-    }else if(scene==='rest')pickRow(x,y);
-    else if(['title','dead','won'].includes(scene)&&y>572&&y<654&&Math.abs(x-640)<260)archer=x>=640;
+    }else if(['title','dead','won'].includes(scene)&&y>572&&y<654&&Math.abs(x-640)<260)archer=x>=640;
     else if(scene==='dead'&&y>660)action('KeyR');
     else if(scene!=='play'){
       if(scene==='title')goFull();
@@ -160,7 +159,7 @@ const touch=(()=>{
       attack.lastChild.textContent=attack.ariaLabel=v?'Lövés':'Vágás';
     });
     show('muted',audio.muted,v=>{sound.innerHTML=icon(v?'mute':'sound');});
-    show('sit',canRest(),v=>{potion.children[1].textContent=potion.ariaLabel=v?'Pihenés':'Ital';});
+    show('sit',lands[stage]?.usable?.()||(canRest()?'Pihenés':'Ital'),v=>{potion.children[1].textContent=potion.ariaLabel=v;});
     show('potions',hero.potions,v=>{count.textContent=v;potion.classList.toggle('low',!v);});
     show('tired',hero.stamina<(archer?13:18),v=>attack.classList.toggle('low',v));
     show('slow',hero.stamina<hero.cost,v=>dodge.classList.toggle('low',v));

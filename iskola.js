@@ -7,7 +7,7 @@ const ropeTop=ground-560,ropeLength=305,hangLength=ropeLength+170;
 const ringX=()=>gates[land]-640;
 let rings={a:0,torn:0};
 lands[land]={
-  rain:false,joint:1060,grace:2060,hint:'Becsöngettek. Igazolatlan hiányzás nincs.',
+  rain:false,joint:1060,hint:'Becsöngettek. Igazolatlan hiányzás nincs.',
   enter(left,right){
     rings={a:0,torn:0};
     shelf(left+250,left+420,92,true);shelf(left+545,left+715,174,true);

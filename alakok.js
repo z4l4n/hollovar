@@ -4,6 +4,27 @@ const smooth=k=>k*k*(3-2*k);
 const faceHero=e=>{e.dir=Math.sign(hero.x-e.x)||1;};
 // Nothing gets through while somebody shows off. For use in blocks().
 function shield(e,dir){burst(e.x-dir*20,e.y-90,'#ffe9b0',12,140);audio.fx('holy');return true;}
+function barrel(x,y,s=1){
+  at(x,y,s);
+  shape('M-29 0Q-41 -42 -29 -84H29Q41 -42 29 0Z',vertical(-84,84,'#7d5a3c','#553a2a','#2a1d1a'),ink,3);
+  for(const i of [-16,-2,13])shape('M'+i+' -83Q'+i*1.34+' -42 '+i+' -1',null,'#1f1513',2);
+  for(const b of [-71,-20])shape('M-33 '+b+'Q0 '+(b+7)+' 33 '+b,null,'#626b75',7);
+  shape('M-26 -78Q-35 -42 -27 -8',null,'#c8976640',3);
+  at(0,-84,1,.2);circle(0,0,29,'#3a281f',ink,4);circle(0,0,22,null,'#8a654670',3);restore();restore();
+}
+// Draws something in the colour of a wandering soul: pale blue and half transparent.
+let soulPage=null;
+function tinted(draw){
+  const page=ctx,w=420,h=340,x=210,y=270,s=2;
+  if(!soulPage){const c=document.createElement('canvas');c.width=w*s;c.height=h*s;soulPage=c.getContext('2d');}
+  ctx=soulPage;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w*s,h*s);ctx.setTransform(s,0,0,s,x*s,y*s);
+  try{
+    draw();
+    ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='source-atop';ctx.fillStyle='rgba(112,178,255,.62)';ctx.fillRect(0,0,w*s,h*s);
+    ctx.globalCompositeOperation='source-over';
+  }finally{ctx=page;}
+  save();ctx.globalAlpha*=.66+.08*sin(time*2.4);ctx.drawImage(soulPage.canvas,-x,-y,w,h);restore();
+}
 function topple(e,f,paint){
   const k=Math.min(1,f*2.6)**2;
   at(e.x-e.dir*45*k,mix(e.y,ground,k)-10*k,e.dir,1);ctx.globalAlpha=clamp((1-f)*4,0,1);ctx.rotate(-1.48*k);

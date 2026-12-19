@@ -43,6 +43,7 @@ function decide(e){
   }else strike(e);
 }
 function tick(e,dt){
+  if(e.doom){lured(e,dt);return;}
   const dx=hero.x-e.x,ahead=dx*e.dir,u=progress(e);
   if(!e.started){
     Object.assign(e,{started:true,passes:0,skid:0,pace:0,dir:Math.sign(dx)||-1});
@@ -94,7 +95,53 @@ function tick(e,dt){
     if(e.timer<=0){e.passes++;decide(e);}
   }else decide(e);
 }
+
+// The trap: a lever high above the floor drops a cheese. The mouse jumps off to eat it, the cat tears the mouse
+// to pieces, the cheese rolls into a post, and the barrel that stood above falls on the cat.
+const trapAt={lever:1295,cat:1560,cheese:215,post:330,high:318};
+const jumpEnd=.5,clawStart=1.35,clawEnd=2.35,rollEnd=2.95,crushAt=3.3;
+let trap=null;
+const awake=()=>enemies.find(e=>e.kind==='rider'&&e.active&&e.started);
+const atLever=()=>trap&&!trap.pulled&&hero.grounded&&Math.abs(hero.x-trap.x-trapAt.lever)<48&&Math.abs(hero.y-trap.y)<5;
+function setTrap(left){
+  trap={x:left,y:ground-276,pulled:false,roll:0};
+  shelf(left+1230,left+1350,92,false,true);shelf(left+1372,left+1492,184,false,true);shelf(left+1235,left+1355,276,false,true);
+}
+function pull(){
+  const e=atLever()&&awake();
+  if(!e)return false;
+  trap.pulled=true;trap.at=time;audio.fx('lever');
+  Object.assign(e,{doom:true,hit:true,flop:false,skid:0,stun:0});
+  setAi(e,'lured',9);return true;
+}
+function lured(e,dt){
+  const goal=trap.x+trapAt.cat;
+  if(!trap.landed&&time-trap.at>.55){
+    trap.landed=true;shake=7;audio.fx('heavy');burst(goal+trapAt.cheese,ground-6,'#f3cf6a',24,190);
+  }
+  if(e.ai==='lured'){
+    e.y=Math.min(ground,e.y+900*dt);e.walk+=dt*16;
+    const step=520*dt,far=goal-e.x;
+    if(Math.abs(far)>step){e.dir=Math.sign(far);e.vx=e.dir*520;e.x+=e.dir*step;return;}
+    if(!trap.landed)return;
+    Object.assign(e,{x:goal,y:ground,dir:1,clawed:0});setAi(e,'snack',crushAt,'mouseYip');return;
+  }
+  const t=crushAt-e.timer,mouse=e.x+165;
+  const claws=Math.floor(clamp((t-clawStart)/(clawEnd-clawStart),0,1)*5);
+  if(claws>e.clawed){
+    e.clawed=claws;shake=5;audio.fx(claws===1?'catHiss':'clawing');
+    burst(mouse,ground-40,'#b3121a',26,260);burst(mouse,ground-30,'#7d0d14',12,180);
+  }
+  // The last blow of the claws sets the cheese rolling.
+  trap.roll=(trapAt.post-trapAt.cheese-40)*clamp((t-clawEnd+.2)/(rollEnd-clawEnd+.2),0,1)**1.4;
+  if(t>rollEnd&&!trap.broken){trap.broken=true;shake=8;audio.fx('crack');burst(trap.x+trapAt.cat+trapAt.post,ground-40,'#987456',18,190);}
+  if(e.timer>0)return;
+  e.hp=0;e.crushed=true;shake=18;audio.fx('squash');
+  burst(e.x,ground-20,'#b3121a',34,330);burst(e.x,ground-30,'#987456',30,300);
+  defeat(e,1);
+}
 function onFall(e){
+  if(e.crushed)return;
   // It may end in the middle of a turn. The last scene starts on the side the mouse is on.
   const last=fallen.at(-1),{tug,face}=rig(e);
   if(face<0||tug<0)last.dir*=-1;
@@ -423,6 +470,7 @@ function team(e,p,{tug,face},m,{snapped=false,drop=null,free=false}={}){
   return sy;
 }
 function draw(e){
+  if(e.doom){drawDoom(e);return;}
   const u=progress(e),r=rig(e),p=pose(e,u),ai=e.active?e.ai:'doze';
   ctx.lineCap='round';ctx.lineJoin='round';
   at(0,ground-e.y,1,.13);glow(0,0,150-40*clamp((ground-e.y)/180,0,1),'#000000d0');restore();
@@ -464,8 +512,90 @@ function draw(e){
     save();ctx.globalAlpha=(1-f)*.5;circle(p.head[0]*r.face-18-f*30,p.head[1]-34-f*26,5+f*9,'#fff3e6');restore();
   }
 }
+// --- The trap ---
+function wheelOfCheese(x,y,r,turn){
+  at(x,y-r);ctx.rotate(turn);circle(0,0,r,'#f2c64a',ink,3);circle(0,0,r*.82,null,'#c98f22',2);
+  for(const [a,b,c] of [[-.4,-.3,.17],[.3,-.45,.11],[.42,.2,.19],[-.2,.42,.14],[-.02,-.02,.09]])circle(a*r,b*r,c*r,'#b97f1d',ink,1.2);
+  restore();
+}
+function trapBack(){
+  if(!trap)return;
+  at(trap.x,ground);
+  // The lever on its platform.
+  const k=trap.pulled?clamp((time-trap.at)*6,0,1):0;
+  at(trapAt.lever,-276);
+  if(!trap.pulled)glow(0,-40,52,'#ff5a3a55');
+  box(-13,-16,26,16,ink);box(-11,-14,22,14,'#5f6a72');
+  at(0,-12);ctx.rotate(mix(-.6,.75,k));line(0,0,0,-46,ink,9);line(0,0,0,-46,'#9aa7ad',5);circle(0,-48,8,'#c8321f',ink,2.4);restore();restore();
+  // Beam, ropes, post and the barrel waiting above.
+  const x=trapAt.cat,high=-trapAt.high,broken=trap.broken;
+  for(const a of [-70,60])for(const [c,w] of [[ink,5],['#8b7350',2.4]])line(x+a,high-190,x+a,high,c,w);
+  at(x-84,high);if(broken)ctx.rotate(.16);box(0,0,trapAt.post+98,14,ink);box(2,2,trapAt.post+94,10,'#7a5536');restore();
+  if(broken){at(x+trapAt.post+30,-9);ctx.rotate(1.5);box(-7,-150,14,150,ink);box(-5,-148,10,146,'#8a5f3c');restore();box(x+trapAt.post-7,-60,14,60,ink);box(x+trapAt.post-5,-58,10,58,'#8a5f3c');}
+  else{box(x+trapAt.post-7,high+12,14,-high-12,ink);box(x+trapAt.post-5,high+12,10,-high-12,'#8a5f3c');}
+  if(!broken)barrel(x,high,1.9);
+  // The cheese hangs over the floor until the lever lets it go.
+  const fall=trap.pulled?time-trap.at:0,cy=Math.min(0,-trapAt.high-95+1400*fall*fall);
+  if(!trap.pulled)for(const [c,w] of [[ink,4],['#ead9ae',2]])line(x+trapAt.cheese,high-190,x+trapAt.cheese,high-150,c,w);
+  wheelOfCheese(x+trapAt.cheese+trap.roll,cy,34,trap.roll/34);
+  restore();
+}
+function trapFront(){
+  if(!atLever())return;
+  at(camX,camY);
+  label(awake()?(touch.on?'Koppints az italra: meghúzod a kart':'E    Meghúzod a kart'):'A kar nem mozdul, amíg a macska alszik.',640,200,touch.on?26:21,'#ffe0a0',1);restore();
+}
+// What is left of the mouse.
+function tornMouse(x,k){
+  for(const [a,b,r] of [[-30,3,15],[12,5,24],[44,2,11],[-6,-2,10]]){at(x+a,b,1,.3);circle(0,0,r*k,'#8f0f16');restore();}
+  at(x,-16);ctx.rotate(-1.45);drawMouse({face:'scared',hands:[[-16,-4],[18,2]]});
+  for(const [a,b] of [[-12,-14],[-2,2],[4,18]]){line(a-9,b-7,a+12,b+6,'#8f0f16',4.5);line(a-7,b-6,a+10,b+5,'#e2333c',2);}
+  circle(6,-6,5,'#a3121a');circle(-6,24,6,'#a3121a');restore();
+}
+function drawDoom(e){
+  ctx.lineCap='round';ctx.lineJoin='round';
+  at(0,0,1,.13);glow(0,0,150,'#000000d0');restore();
+  const rigged={tug:1,face:1};
+  if(e.ai==='lured'){
+    const sy=team(e,gallop(e.walk,e.fury),rigged,{hands:[[-8,-14],[30,-6+8*sin(time*23)]],kick:1,lean:.4,wind:1,air:true});
+    shout(e,'SAJT!',reach+20,sy-96,34,1);return;
+  }
+  const t=crushAt-e.timer,p=stand(),claw=t>clawStart&&t<clawEnd,beat=sin((t-clawStart)*pi*5);
+  if(t<clawStart)crouch(p,ease(clamp((t-.7)/.5,0,1)),4*sin(t*34));
+  else if(claw){
+    p.head=[92,-84+8*beat];p.chest=[52,-70];p.claws=true;p.eyes='slit';p.mouth='hiss';p.ears=1;
+    p.paws=[[128+30*beat,34+30*beat,-.6],[128-30*beat,34-30*beat,-.6],[-44,0,0],[-26,0,0]];
+  }else if(t<crushAt-.28){p.eyes='happy';p.mouth='lick';p.head=[72,-112];p.tilt=-.15;}
+  else{p.eyes='dizzy';p.mouth='meow';p.ears=1;p.head=[60,-118];p.tilt=-.7;}
+  team(e,p,rigged,null,{snapped:true});
+  if(t<jumpEnd){
+    const k=t/jumpEnd;at(mix(reach,165,k),mix(-140,-60,k)-70*sin(k*pi));ctx.rotate(k*2*pi);drawMouse({kick:1,air:true});restore();
+  }else if(t<clawStart){
+    at(165,-60+2*Math.abs(sin(t*22)));drawMouse({lean:.22+.08*sin(t*26),hands:[[18,-4],[26,-2+5*sin(t*30)]]});restore();
+    shout(e,'Nyam-nyam!',190,-170,24,.8);
+    for(let i=0;i<4;i++){const f=(t*2.3+i/4)%1;save();ctx.globalAlpha=1-f;circle(196+i*5-f*12,-66-30*sin(f*pi),3,'#f2c64a',ink,1);restore();}
+  }else{
+    tornMouse(165,clamp((t-clawStart)/.7,0,1));
+    if(claw)for(let i=0;i<3;i++)shape('M'+(128+i*17)+' '+(-92+i*5)+'Q'+(172+i*15)+' -52 '+(146+i*17)+' '+(-6+i*2),null,beat>0?'#fff3d8':'#ff5a4a',5-i);
+  }
+  if(t>rollEnd){const k=(t-rollEnd)/(crushAt-rollEnd);at(0,mix(-trapAt.high,-96,k*k));ctx.rotate(.5*k);barrel(0,0,1.9);restore();}
+}
+function drawCrushed(e,f){
+  const t=f*foes.rider.fallTime,squash=1-.12*sin(Math.min(1,t*4)*pi);
+  at(e.x,ground,e.dir,1);ctx.globalAlpha=clamp((foes.rider.fallTime-t)/.5,0,1);ctx.lineCap='round';ctx.lineJoin='round';
+  at(0,0,1,.13);glow(0,0,170,'#000000d0');restore();
+  at(0,4,1,.16);circle(0,0,150*clamp(t*2.5,.3,1),'#8f0f16');restore();
+  tornMouse(165,1);
+  const p=lie(stand());p.eyes='dizzy';p.mouth='pant';p.ears=.6;
+  at(0,0,1.25,.36*squash);drawCat(p,e.fury?angry:fur,80,-30);restore();
+  at(0,-26*squash-60*Math.max(0,sin(t*7))*Math.exp(-t*5));ctx.rotate(.09);barrel(0,0,1.9);restore();
+  for(let i=0;i<5;i++){const a=t*4+i*1.26;jewel(104+cos(a)*40,-78+sin(a)*10,5,'#ffe48a');}
+  shout(e,'PLACCS!',0,-225,46,clamp((1.3-t)/1.1,0,1),['#ffffff','#ffd9c0','#e2333c'],'#3a0505');
+  restore();
+}
 // The rope gives way and the cat finally gets what it ran for.
 function drawFall(e,f){
+  if(e.crushed){drawCrushed(e,f);return;}
   const t=f*foes.rider.fallTime,settle=clamp(t/.18,0,1),bite=.98,trot=1.72,walk=Math.max(0,t-trot);
   at(e.x+e.dir*walk*285,ground-(ground-e.y)*(1-settle*settle),e.dir,1);
   ctx.globalAlpha=clamp((foes.rider.fallTime-t)/.35,0,1);ctx.lineCap='round';ctx.lineJoin='round';
@@ -516,6 +646,8 @@ function drawFall(e,f){
   restore();
 }
 foes.rider={name:'AZ EGÉRLOVAS',boss:true,hp:520,scale:1,body:[92,118],sight:760,waits:true,steady:true,still:true,tune:'chase',fallTime:3.3,
+  blocks:e=>!!e.doom,
+  trap:{set:setTrap,usable:()=>atLever()&&!!awake(),use:pull,back:trapBack,front:trapFront},
   tick,draw,drawFall,onFall};
 
 audio.extend(({noise,note,bell,out,context})=>{
@@ -549,6 +681,9 @@ audio.extend(({noise,note,bell,out,context})=>{
     catLeap(t){voice(t,.5,1,[430,760,820,610],[[1000,2100,1],[2600,3000,.5]]);noise(900,'lowpass',.35,.42,.08,t);},
     catLand(t){noise(210,'lowpass',1,.42,.004,t);note(118,.42,.4,.003,t,'sine',34);noise(2300,'bandpass',.12,.2,.004,t);},
     catTired(t){for(let i=0;i<7;i++)noise(i%2?1500:950,'bandpass',i%2?.17:.26,.2,.05,t+.12+i*.23);voice(t,.45,.4,[420,360,270],[[800,1000,1],[2200,2000,.4]]);},
+    lever(t){noise(1800,'bandpass',.5,.08,.001,t);note(210,.3,.18,.002,t,'square',90);note(1300,.1,.12,.001,t+.14);bell(620,.08,t+.16);},
+    clawing(t){for(let i=0;i<3;i++)noise(3600-i*500,'bandpass',.45,.09,.003,t+i*.03);noise(520,'lowpass',.5,.12,.004,t+.03);},
+    squash(t){noise(230,'lowpass',1.4,.7,.002,t);note(90,.8,.5,.002,t,'sine',28);noise(1500,'bandpass',.5,.3,.004,t+.02);voice(t+.02,.35,.9,[760,900,300],[[1000,2100,1],[2600,3000,.5]]);},
     mouseYip(t){chirp(t,2050,.12);chirp(t+.085,2650,.13,.12);noise(1900,'bandpass',.16,.07,.003,t+.06);},
     mouseHaul(t){for(let i=0;i<4;i++){chirp(t+i*.13,1600+i*190,.08,.06);noise(640+i*90,'bandpass',.24,.1,.02,t+i*.13);}},
     catCatch(t){

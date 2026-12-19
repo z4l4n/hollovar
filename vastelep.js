@@ -5,16 +5,29 @@ const rust=['#8d4a2a','#5c6b70','#7a6a3a','#6e2f2a','#3f5a52'];
 const u=e=>e.wind?clamp(1-e.timer/e.wind,0,1):1;
 const face=(e,foe=hero)=>{e.dir=Math.sign(foe.x-e.x)||1;};
 const standing=()=>ally&&ally.ai!=='down';
-// Cutsu faints at zero and comes back with a fresh drag.
+// When Cutsu dies, hemp grows out of him.
 function hurtAlly(amount){
   if(!standing())return;
   ally.hp=Math.max(0,ally.hp-amount);audio.fx('hit');burst(ally.x,ground-62,'#9dffbf',14,170);
-  if(!ally.hp){ally.vx=0;setAi(ally,'down',10);}
+  if(!ally.hp){ally.vx=ally.drag=ally.puff=0;setAi(ally,'down',1);hemp={x:clamp(ally.x,begin()+90,gates[stage]-150),age:0};}
+}
+const growTime=2.4,smokeTime=1.9;
+const ripe=()=>hemp&&hemp.age>=growTime&&Math.abs(hero.x-hemp.x)<52&&hero.grounded&&hero.y===ground;
+// Rolling and smoking takes both hands and some peace.
+function smokeHemp(dt){
+  const p=hero;
+  hemp.age+=dt;
+  if(!p.smoke)return;
+  if(p.stun||p.dash||p.cut||p.heal||!ripe()){p.smoke=0;return;}
+  const before=p.smoke;p.smoke=Math.max(0,p.smoke-dt);
+  if(before>smokeTime/2&&p.smoke<=smokeTime/2)audio.fx('lighter');
+  if(p.smoke)return;
+  burst(hemp.x,ground-70,'#a9d4ff',50,210);audio.fx('summon');
+  Object.assign(ally,{ghost:true,x:hemp.x,hp:ally.max,age:0});setAi(ally,'toke',1.5);hemp=null;
 }
 lands[land]={
-  rain:false,joint:700,grace:1890,hint:'Nem minden hűtő hűtő.',
+  rain:false,joint:700,hint:'Nem minden hűtő hűtő.',
   enter(left,right){
-    leaf=ally=null;
     shelf(left+880,left+1050,100);shelf(right-560,right-400,104,true);
     return [enemy(left+520,'wheel'),enemy(left+860,'fridge'),enemy(left+1100,'bike'),enemy(left+1290,'wheel'),
       enemy(left+1430,'bike'),enemy(left+1640,'bj'),enemy(left+1790,'fridge'),enemy(right-480,'chuvee')];
@@ -25,7 +38,15 @@ lands[land]={
       ally=Object.assign(enemy(clamp(hero.x-hero.dir*90,begin()+70,gates[stage]-70),'cutsu'),{active:true,age:0,puff:0,hp:110,max:110});
       setAi(ally,'toke',1.5);leaf=null;
     }
+    if(hemp)smokeHemp(dt);
     if(ally)help(ally,dt);
+  },
+  usable:()=>ripe()&&!hero.smoke?'Tekerés':'',
+  use(){
+    const p=hero;
+    if(!ripe()||p.stun||p.dash||p.cut||p.heal)return false;
+    if(!p.smoke){p.smoke=smokeTime;audio.fx('pocket');}
+    return true;
   },
   sky,floor,back,front
 };
@@ -36,7 +57,6 @@ function help(a,dt){
   a.age+=dt;a.timer-=dt;a.vx=0;a.puff=Math.max(0,a.puff-dt);
   a.drag=a.ai==='toke'?Math.min(1,u(a)*5,(1-u(a))*5):0;
   if(a.ai==='toke'&&a.timer<=0){a.puff=1.2;setAi(a,'idle',0);}
-  else if(a.ai==='down'){a.hp=a.max*u(a);if(a.timer<=0){a.hp=a.max;setAi(a,'toke',1.5,'smoke');}}
   else if(a.ai==='idle'&&boss){
     const dx=boss.x-a.x;a.dir=Math.sign(dx)||1;
     if(Math.abs(dx)>170){a.vx=a.dir*215;a.x+=a.vx*dt;a.walk+=dt*9;}
@@ -57,7 +77,7 @@ function help(a,dt){
 // Brown Jipo is back from school, with a rusty knuckleduster and a rusty bicycle chain.
 // At half health he smokes his pipe, and from then on everything he does is faster.
 foes.bj={name:'BROWN JIPO',boss:true,hp:310,body:[29,132],sight:500,still:true,tune:'gym',fallTime:1.3,
-  waits:e=>enemies.some(o=>o.home<e.home&&!o.optional),
+  waits:e=>enemies.some(o=>o.home<e.home),
   blocks:(e,dir)=>e.ai==='pipe'&&shield(e,dir),
   tick(e,dt){
     const dist=Math.abs(hero.x-e.x),quick=e.high?.62:1;
@@ -214,13 +234,42 @@ function bottle(e){
     draw(s){at(s.x,s.y,1.25);ctx.rotate(s.age*15*Math.sign(s.vx));drawBottle();restore();}});
   audio.fx('knife');
 }
+// The lid of a dustbin, thrown flat. Jump it or dodge through it.
+function frisbee(e,foe){
+  shots.push({x:e.x+e.dir*56,y:ground-58,vx:e.dir*610,life:1.9,age:0,lid:true,
+    tick(s,dt){
+      s.x+=s.vx*dt;s.y=ground-52-8*Math.sin(s.age*9);
+      if(Math.random()<dt*25)burst(s.x,s.y,'#b9683a',1,70);
+      if(foe===ally&&standing()&&!s.hitAlly&&Math.abs(ally.x-s.x)<36){s.hitAlly=true;hurtAlly(30);}
+      if(!s.hit&&Math.abs(hero.x-s.x)<40&&hero.y>s.y-8&&hero.y-108<s.y){s.hit=true;audio.fx('block');damageHero(s,27);}
+    },
+    draw(s){
+      at(s.x,s.y);for(let i=1;i<4;i++)line(-Math.sign(s.vx)*(30+i*16),(i-2)*7,-Math.sign(s.vx)*(58+i*22),(i-2)*7,'#f1c39a66',3);
+      ctx.rotate(.12*sin(s.age*22));at(0,0,1,.3);rustyLid(s.age*16);restore();restore();
+    }});
+  audio.fx('chain');
+}
+function rustyLid(turn){
+  ctx.rotate(turn);
+  circle(0,0,36,'#7b4327',ink,3);circle(0,0,30,'#94593a','#c98a5a',1.6);circle(0,0,17,'#6f3b23','#4b2617',2);
+  for(const [x,y,r] of [[-20,-9,6],[14,20,7],[21,-13,4],[-8,23,4]])circle(x,y,r,'#b8652f');
+  line(-9,0,9,0,ink,8);line(-9,0,9,0,'#8f9a9c',4);
+}
+const lidTime=8,lidAt=[.85,.35];
 const calm=['knife','knife','nade','taunt'],mad=['flurry','nade','knife','flurry','nade','taunt'];
 function strike(e,what){
   e.blows=(e.blows||0)+1;e.move=what;e.left=what==='flurry'?3:1;
   if(what==='taunt'){say(e,'Fuckoff ciga!');setAi(e,'taunt',1.5,'bark');return;}
-  e.hit=false;e.range=what==='stab'?135:0;setAi(e,'wind',what==='stab'?.56:what==='nade'?.78:.6,what==='stab'?'warn':'pocket');
+  e.hit=false;e.range=what==='stab'?135:0;setAi(e,'wind',{stab:.56,nade:.78,lid:.85}[what]||.6,['stab','lid'].includes(what)?'warn':'pocket');
 }
 foes.chuvee={name:'CHUVEE',boss:true,hp:1500,scale:1.15,body:[40,148],sight:660,waits:true,steady:true,still:true,tune:'junk',fallTime:3,
+  // Behind the lid only his back can be hurt.
+  blocks(e,dir){
+    if(!e.lid||dir===e.dir)return false;
+    if(!archer)hero.stamina=Math.max(0,hero.stamina-6);
+    burst(e.x+e.dir*44,ground-84,'#ffc27a',10,170);audio.fx('block');
+    return true;
+  },
   tick(e,dt){
     // Every third blow is meant for Cutsu.
     if(e.ai==='idle')e.foe=standing()&&(e.blows||0)%3===2?ally:hero;
@@ -233,17 +282,29 @@ foes.chuvee={name:'CHUVEE',boss:true,hp:1500,scale:1.15,body:[40,148],sight:660,
       const l=begin()+260,r=gates[stage]-260,x=hero.x-(Math.sign(e.x-hero.x)||1)*260;
       leaf={x:x<l?hero.x+300:x>r?hero.x-300:x,y:ground-92};audio.fx('holy');
     }
+    if(e.lid)e.lidLeft-=dt;
     if(e.ai==='idle'){
       face(e,foe);
+      if(e.lid){
+        if(e.lidLeft<=0)strike(e,'lid');
+        else if(dist<230&&e.backed!==e.blows){roam(e,-e.dir*150,dt);e.walk-=dt*8;if(e.timer<-.7)e.backed=e.blows;}
+        else strike(e,'nade');
+        return;
+      }
+      if(e.hp<=e.max*(lidAt[e.lids||0]??-1)){e.lids=(e.lids||0)+1;setAi(e,'dig',1.25,'rattle');return;}
       if(!e.mad&&e.hp<=e.max/2){e.mad=true;e.n=0;say(e,'HADZSIME!');setAi(e,'taunt',1.1,'bark');return;}
       if(dist>430){roam(e,e.dir*(e.mad?190:140),dt);e.walk+=dt*8;return;}
       if(dist<120&&e.last!=='stab'){strike(e,e.last='stab');return;}
       const list=e.mad?mad:calm;strike(e,e.last=list[e.n++%list.length]);
+    }else if(e.ai==='dig'){
+      if(Math.random()<dt*26)burst(e.x+e.dir*46,ground-14,pick(['#8d4a2a','#6d7376','#ffb257']),2,170);
+      if(e.timer<=0){e.lid=true;e.lidLeft=lidTime;face(e,foe);audio.fx('lid');setAi(e,'rest',.35);}
     }else if(e.ai==='wind'){
       if(e.timer>.2)face(e,foe);
       if(e.timer<=0){
         setAi(e,e.move==='stab'?'swing':'throw',.26);
         if(e.move==='stab')audio.fx('cut');
+        else if(e.move==='lid'){e.lid=false;frisbee(e,foe);}
         else if(e.move==='nade'){grenade(e,foe.x);if(e.mad)grenade(e,foe.x+foe.vx*.6+(foe.vx?0:e.dir*-170));}
         else knife(e,foe);
       }
@@ -256,7 +317,7 @@ foes.chuvee={name:'CHUVEE',boss:true,hp:1500,scale:1.15,body:[40,148],sight:660,
       if(--e.left>0){face(e,foe);setAi(e,'wind',.3);}else setAi(e,'rest',e.mad?.6:.85);
     }else if(e.timer<=0)setAi(e,'idle',0);
   },
-  onFall(e){shots=[];leaf=null;e=fallen.at(-1);say(e,'Fuckoff... ciga...',2.6);},
+  onFall(e){shots=[];leaf=hemp=null;hero.smoke=0;e=fallen.at(-1);say(e,'Fuckoff... ciga...',2.6);},
   draw:chuvee,
   // Where his head is, also on the ground.
   head(e){const k=e.life?Math.min(1,(1-e.life/3)*3.5)**2:0;return [e.dir*(5-60*k-150*Math.sin(1.5*k)),-14*k-165*Math.cos(1.5*k)];},
@@ -278,7 +339,7 @@ function chuvee(e,h){
     line(i*12,-50,x,-10+y,ink,27);line(i*12,-50,x,-10+y,i>0?'#35506e':'#263d57',22);
     shape('M'+(x-12)+' '+(y-12)+'H'+(x+9)+'L'+(x+21)+' '+(y-3)+'V'+y+'H'+(x-12)+'Z','#3a2418',ink,2.4);
   }
-  at(0,breath*.5);ctx.rotate(fling?.13*sin(k*pi):wind?-.08*h:loud?-.05:0);
+  at(0,breath*.5);ctx.rotate(fling?.13*sin(k*pi):ai==='dig'?.62*sin(Math.min(1,k*1.25)*pi):wind?-.08*h:loud?-.05:0);
   arm(-27,-100,ai==='taunt'?-52:-39,ai==='taunt'?-74:-76,ai==='taunt'?-34:-30,ai==='taunt'?-58:-52);
   // The ponytail swings behind him.
   const sway=6*sin(time*2.6)-e.vx*.05;
@@ -314,7 +375,12 @@ function chuvee(e,h){
     const p=clamp(h*2.2-.9,0,1);
     arm(27,-101,mix(44,30,p),mix(-76,-122,p),mix(28,2,p),mix(-50,-140,p),h>.35?e.move:null);
   }else if(fling)arm(27,-101,48,-96,mix(74,52,k**3),mix(-92,-64,k**3),ai==='swing'?'stab':null);
+  else if(ai==='dig')arm(27,-101,52,-78,62+5*sin(time*26),-38);
   else arm(27,-101,44,-76,36,-52);
+  if(e.lid||ai==='dig'&&k>.72){
+    const back=wind&&e.move==='lid'?h:0;
+    at(mix(47,-34,back),mix(-80,-104,back),mix(.62,1,back),1.12);rustyLid(.4-back*2);restore();
+  }
   if(ai==='taunt'&&e.say==='Fuckoff ciga!'){
     const t=time-e.said;
     if(t<.9){at(36+t*190,-112-t*130+t*t*300);ctx.rotate(t*15);line(-7,0,6,0,ivory,3.4);circle(7,0,2.2,'#ff6a2a');restore();}
@@ -380,28 +446,72 @@ function back(){
     // Fires burn in oil drums.
     at(left+x,ground);glow(0,-70,130,'#ff7a2a55');box(-22,-58,44,58,'#5a3323');for(const y of [-58,-38,-18])line(-23,y,23,y,ink,3);flame(0,-58,.75+.08*sin(time*8+x));restore();
   }
+  remains();
+}
+// The dead Cutsu and his plant lie behind the fighters.
+function remains(){
+  if(ally?.ai==='down')allyBody();
+  if(hemp)hempPlant();
 }
 function front(){
   if(ally){
-    at(ally.x,ground,ally.dir,1);const down=ally.ai==='down';glow(0,-60,105,down?'#37e07a14':'#37e07a30');
-    if(down){at(38,-16);ctx.rotate(-1.5);}
-    cutsu(ally,ally.ai==='wind'?u(ally):0);
-    if(down)restore();
-    if(ally.puff)headSmoke(34,-124,8,90,17);restore();
-    const top=ground-(ally.ai==='flop'||down?112:156);
-    label('CUTSU',ally.x,top,16,down?'#8fa396':'#9dffbf',2,'Arial');
-    box(ally.x-37,top+6,74,9,'#07120bd0');box(ally.x-35,top+8,70*clamp(ally.hp/ally.max,0,1),5,down?'#8fa396':'#4be884');
-    if(ally.age<1.6){at(camX,camY);ctx.globalAlpha=clamp((1.6-ally.age)*3,0,1);inked('JÖN CUTSU!',640,200,46,['#ffffff','#a9ffc6','#2fbf62'],'#06280f');restore();}
+    const down=ally.ai==='down';
+    if(!down)allyBody();
+    const top=ground-(ally.ai==='flop'?112:156);
+    const tone=ally.ghost?'#a9d4ff':'#9dffbf';
+    if(!down){
+      label(ally.ghost?'CUTSU SZELLEME':'CUTSU',ally.x,top,16,tone,2,'Arial');
+      box(ally.x-37,top+6,74,9,'#07120bd0');box(ally.x-35,top+8,70*clamp(ally.hp/ally.max,0,1),5,ally.ghost?'#6db4ff':'#4be884');
+    }
+    if(ally.age<1.6){at(camX,camY);ctx.globalAlpha=clamp((1.6-ally.age)*3,0,1);inked(ally.ghost?'CUTSU SZELLEME!':'JÖN CUTSU!',640,200,46,ally.ghost?['#ffffff','#c6e2ff','#4f97e8']:['#ffffff','#a9ffc6','#2fbf62'],ally.ghost?'#081a33':'#06280f');restore();}
   }
+  if(hemp)hempHelp();
   if(!leaf)return;
   at(leaf.x,leaf.y+5*sin(time*3));glow(0,0,96,'#3eff85a8');circle(0,0,42,null,'#7effb2a8',2);
-  for(const i of [-3,-2,-1,0,1,2,3]){
-    const s=1.15-Math.abs(i)*.2;
-    at(0,9,s);ctx.rotate(i*.52);
-    shape('M0 0L-5 -9L-4 -10L-7 -17L-5 -18L-6 -25L0 -38L6 -25L5 -18L7 -17L4 -10L5 -9Z','#46e07c','#0d5a2a',1.6);line(0,-2,0,-30,'#0f6d33',1.2);restore();
-  }
+  hempLeaf(0,9);
   line(0,8,0,25,'#2fae5c',3);restore();
   at(camX,camY);label('Vedd fel a kenderlevelet: segít Cutsu!',640,200,touch.on?26:21,'#b6ffd0',1);restore();
+}
+function allyBody(){
+  const down=ally.ai==='down';
+  at(ally.x,ground,ally.dir,1);glow(0,-60,105,ally.ghost?'#6db4ff48':down?'#37e07a14':'#37e07a30');
+  const body=()=>{if(down){at(38,-16);ctx.rotate(-1.5);}cutsu(ally,ally.ai==='wind'?u(ally):0);if(down)restore();};
+  if(ally.ghost)tinted(body);else body();
+  if(ally.puff)headSmoke(34,-124,8,90,17);
+  restore();
+}
+function hempLeaf(x,y,size=1){
+  at(x,y,size);
+  for(const i of [-3,-2,-1,0,1,2,3]){
+    at(0,0,1.15-Math.abs(i)*.2);ctx.rotate(i*.52);
+    shape('M0 0L-5 -9L-4 -10L-7 -17L-5 -18L-6 -25L0 -38L6 -25L5 -18L7 -17L4 -10L5 -9Z','#46e07c','#0d5a2a',1.6);line(0,-2,0,-30,'#0f6d33',1.2);restore();
+  }
+  restore();
+}
+function hempPlant(){
+  const k=clamp(hemp.age/growTime,0,1),high=104*smooth(k),ready=k>=1,sway=3*sin(time*1.8);
+  at(hemp.x,ground);
+  if(ready)glow(0,-62,96,'#3eff8566');
+  shape('M0 2Q-5 '+(-high*.5)+' '+sway+' '+(-high),null,ink,7);shape('M0 2Q-5 '+(-high*.5)+' '+sway+' '+(-high),null,'#2fae5c',4);
+  for(const [height,side] of [[.28,-1],[.42,1],[.58,-1],[.74,1]]){
+    const grown=clamp((k-height*.8)*4,0,1);
+    if(grown){at(sway*height,-high*height);ctx.rotate(side*1.05);hempLeaf(0,-3,.62*grown);restore();}
+  }
+  hempLeaf(sway,-high+6,.35+.5*k);
+  restore();
+}
+function hempHelp(){
+  if(hero.smoke){
+    // First the rolling, then the drag.
+    const rolling=hero.smoke>smokeTime/2,done=1-hero.smoke/smokeTime;
+    at(hero.x,hero.y,hero.dir,1);
+    if(rolling){at(22,-50+2*sin(time*24));ctx.rotate(.1*sin(time*24));box(-13,-4,26,8,'#f4ecd2');line(-11,0,11,0,'#4ba85c',3);restore();}
+    else{line(13,-70,31,-67,ink,6);line(13,-70,31,-67,ivory,3.6);circle(32,-67,2.6,'#ff6a2a');headSmoke(34,-72,8,80,13);}
+    restore();
+    box(hero.x-37,hero.y-128,74,8,'#07120bd0');box(hero.x-35,hero.y-126,70*done,4,'#9dffbf');
+  }
+  const text=hero.smoke?(hero.smoke>smokeTime/2?'Betekered...':'Elszívod...'):hemp.age<growTime?'Cutsu meghalt. Kender nő belőle...':ripe()?(touch.on?'Koppints az italra: betekered és elszívod':'E    Betekered és elszívod'):'Menj a kenderhez, és hozd vissza Cutsut!';
+  at(camX,camY);label(text,640,200,touch.on?26:21,'#b6ffd0',1);restore();
 }
 if(typeof Image!=='undefined'){sky.image=new Image();sky.image.src='egbolt.png';}
 

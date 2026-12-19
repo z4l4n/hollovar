@@ -400,7 +400,6 @@ function hud() {
   }
   label(Math.ceil(p.hp)+' / '+p.max,105,30,13,ivory,1,'Georgia','left');
   if(!touch.on)label('E   ·   Gyógyital   × '+p.potions,101,103,15,gold,.5,'Georgia','left');
-  soulCount(101,touch.on?104:130);
   restore();
   label(zones[stage].toUpperCase(),touch.on?1150:1230,44,touch.on?21:17,ivory,3,'Georgia','right');
   if(!touch.on)label('ESC   Szünet'+(audio.muted?'      M   Néma':''),1230,74,13,gold,1,'Arial','right');
@@ -428,7 +427,7 @@ function hud() {
   if(p.perfect>0)label(p.parried?'HÁRÍTÁS':'TÖKÉLETES KITÉRÉS',640,153,20,gold,3);
   else if(p.reborn>0)label('FŐNIXHAMU',640,153,24,'#ffb45a',4);
   else if(p.pickup>0)label('+1 GYÓGYITAL',640,153,20,gold,3);
-  if(!boss&&!cleared&&enemies.every(e=>e.optional||e.x<camX)){
+  if(!boss&&!cleared&&enemies.every(e=>e.x<camX)){
     label('‹   Ellenfél maradt mögötted',640,653,20,gold);
   }
   if(boss) {
@@ -478,7 +477,6 @@ function menu() {
   }
   if(scene==='play')return;
   box(0,0,W,H,'#02060de0');
-  if(scene==='rest'){restMenu();return;}
   if(scene==='gift'){
     label('Válassz áldást',mid,140,48,ivory,3);ornament(mid,200,137);
     choices.forEach(([name,a,b,type],i)=>{
@@ -507,12 +505,8 @@ function menu() {
   }else{
     label(scene==='dead'?'MEGHALTÁL':'KIHUNYT A LÁNG',mid,222,scene==='dead'?60:44,scene==='dead'?'#d16955':ivory,7);
     ornament(mid,289,198);
-    label('Halálok   '+deaths+'       /       Szint   '+hero.level+'       /       Legyőzött ellenfelek   '+kills,mid,350,23);
+    label('Halálok   '+deaths+'       /       Legyőzött ellenfelek   '+kills,mid,350,23);
     if(scene==='won')label('Legkevesebb halál   '+best,mid,408,20,gold);
-    else{
-      label(dropped?'Elejtett lelkek   '+dropped.souls:'Nem volt nálad lélek.',mid,408,20,gold);
-      if(dropped)label('Ott várnak, ahol elestél. Ha odáig újra meghalsz, végleg elvesznek.',mid,458,touch.on?20:17);
-    }
     const again=scene==='dead'?'VISSZA A KEGYHELYHEZ':'ÚJ MENET';
     label(touch.on?'KOPPINTS:  '+again:'ENTER    '+again,mid,touch.on?540:571,touch.on?25:16,ivory,3,'Arial');
     if(scene==='dead')label(touch.on?'ÚJ MENET AZ ELEJÉRŐL':'R    ÚJ MENET AZ ELEJÉRŐL',mid,688,touch.on?22:15,gold,2,'Arial');
@@ -618,7 +612,7 @@ function draw(){
   if(scene==='play')hud();
   menu();
   if(scene==='title'&&elapsed<1)box(0,0,W,H,'rgba(3,4,6,'+(1-elapsed)+')');
-  canvas.style.cursor=['title','logo','gift','rest','dead','won','pause'].includes(scene)?'pointer':'none';
+  canvas.style.cursor=['title','logo','gift','dead','won','pause'].includes(scene)?'pointer':'none';
 }
 let lastFrame;
 function frame(now) {
@@ -628,7 +622,7 @@ function frame(now) {
   const dj=scene==='play'&&enemies.find(e=>e.kind==='bboy'&&e.active);
   const boss=enemies.find(e=>e.boss&&e.active),tune=scene==='play'&&(foes[boss?.kind]?.tune||lands[stage]?.tune);
   audio.update(boss&&scene==='play',false,dj?dj.high?2:1:tune||0);
-  if(scene==='gift'||scene==='rest')elapsed+=dt;
+  if(scene==='gift')elapsed+=dt;
   else if(scene!=='pause'){
     if(freeze>0)freeze-=dt;
     else while(dt>0){
@@ -791,7 +785,7 @@ function creature(e){
     box(e.x-32,barY,64,5,ink);box(e.x-31,barY+1,62*e.hp/e.max,3,'#c55945');
   }
 }
-const creatures={crow,smoker,granny,bike,jeep,cutsu,beaver,tata,bboy,novice};
+const creatures={smoker,granny,bike,jeep,cutsu,beaver,tata,bboy,novice};
 function tata(e,h){
   const firing=e.ai==='blast',turned=e.ai==='wind'||firing;
   const lift=firing?1:Math.min(1,h*1.5);

@@ -74,6 +74,64 @@ foes.gondnok={hp:112,body:[30,134],sight:430,fallTime:.9,
 };
 function mop(e,move,wait){e.move=move;e.range=move==='jab'?188:168;setAi(e,'wind',wait||(move==='jab'?.58:.72),'warn');}
 
+// The crow. Leaps on the hero from far away, then slashes like mad. The last blow of the fury comes late,
+// for those who have already rolled. Only after it, or after a leap into nothing, does it catch its breath.
+const leapTime=.56,furyBlows=4;
+foes.crow={hp:74,body:[38,94],sight:430,steady:true,fallTime:.7,
+  tick(e,dt){
+    const dx=hero.x-e.x,dist=Math.abs(dx),high=ground-hero.y>70;
+    if(e.ai==='idle'){
+      faceHero(e);
+      if(high&&dist<430||dist>170&&dist<400&&e.leapt!==e.phase)crouch(e);
+      else if(dist<128){
+        if(e.phase++%3===1)setAi(e,'hop',.34,'dash');else fury(e);
+      }else{surge(e,e.dir*215,dt);e.walk+=dt*7;}
+    }else if(e.ai==='hop'){
+      const k=u(e);surge(e,-e.dir*560,dt);e.y=ground-150*k*(1-k);
+      if(e.timer<=0){e.y=ground;faceHero(e);crouch(e);}
+    }else if(e.ai==='wind'){
+      faceHero(e);
+      if(e.timer>0)return;
+      e.hit=false;
+      if(e.move==='leap'){
+        e.speed=clamp(hero.x+hero.vx*.2-e.x,-470,470)/leapTime;e.top=Math.max(150,ground-hero.y+60);setAi(e,'leap',leapTime,'dash');
+      }else setAi(e,'swing',.15,e.left===1?'granny':'cut');
+    }else if(e.ai==='leap'){
+      const k=u(e);surge(e,e.speed,dt);e.y=ground-4*e.top*k*(1-k);
+      if(k>.5&&!e.hit&&Math.abs(hero.x-e.x)<62&&Math.abs(hero.y-e.y)<70){e.hit=true;damageHero(e,22);}
+      if(e.timer>0)return;
+      e.y=ground;shake=Math.max(shake,5);audio.fx('heavy');burst(e.x,ground-6,'#8d93a3',14,150);
+      if(dist<200&&!high)fury(e,.34);else setAi(e,'rest',.8);
+    }else if(e.ai==='swing'){
+      const last=e.left===1;
+      if(dist>62)surge(e,e.dir*(last?620:380),dt);
+      if(!e.hit&&inReach(e,112,88)){e.hit=true;damageHero(e,last?23:12);}
+      if(e.ai!=='swing'||e.timer>0)return;
+      if(--e.left)setAi(e,'wind',e.left===1?.5:.17);else setAi(e,'rest',1.05);
+    }else if(e.timer<=0)setAi(e,'idle',0);
+  },
+  draw(e,h){
+    const ai=e.ai,k=u(e),air=ai==='leap'||ai==='hop',low=ai==='wind'&&e.move==='leap';
+    at(0,ground-e.y);groundShadow(air?34:52);restore();
+    if(ai==='leap')ctx.rotate(mix(-.35,.5,k));else if(ai==='hop')ctx.rotate(-.22);else if(ai==='rest')ctx.rotate(.1+.03*sin(time*11));
+    if(low)at(0,0,1,1-.24*Math.min(1,k*2.4));
+    if(air||low)for(const i of [0,1]){
+      const lift=air?-50-34*sin(Math.min(1,k*1.4)*pi):-14-20*k;
+      shape('M-16 -62Q-52 '+(lift-58-i*10)+' -108 '+(lift-40+i*18)+'L-88 '+(lift-22+i*16)+'L-94 '+(lift+2+i*12)+'L-68 '+(lift-2+i*14)+'L-62 '+(lift+20+i*8)+'L-38 '+(lift+10+i*10)+'L-14 -34Z',i?'#1e263b':'#0a101c','#475469',1.6);
+    }
+    crow(e,ai==='leap'?1-k:h,ai==='swing'?sin(k*pi):ai==='leap'&&k>.6?1:0);
+    if(ai==='swing')arcSlash(e.left%2?-1.3:-.5,e.left%2?.5:1.1,e.left===1?112:92,e.left===1?'#ff8a5a88':'#dbe7f066');
+    if(low)restore();
+  },
+  drawFall:(e,f)=>topple(e,f,foes.crow.draw)
+};
+// Every second crouch takes longer, so nobody can roll by heart.
+function crouch(e){
+  e.leapt=e.phase;e.move='leap';e.range=0;e.crouches=(e.crouches||0)+1;
+  setAi(e,'wind',e.crouches%2?.46:.82,'warn');
+}
+function fury(e,wait=.48){e.move='fury';e.left=furyBlows;e.range=112;setAi(e,'wind',wait,'warn');}
+
 // The boy with the slingshot. Keeps away, shoots, and every third time he shoots three.
 foes.csuzlis={hp:54,body:[24,104],sight:560,fallTime:.8,
   tick(e,dt){

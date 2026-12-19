@@ -5,7 +5,6 @@ const u=progress,ease=smooth,face=faceHero,shadow=groundShadow;
 // His bicycle stays where he got off.
 let leftBike=null;
 lands[land]={
-  grace:2180,
   enter(left){
     leftBike=null;
     return ['beaver','bike','crow','jeep','dardas','mokus'].map((kind,i)=>

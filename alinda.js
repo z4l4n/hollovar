@@ -1,5 +1,5 @@
-// The first boss: Alinda, who lives in a dustbin at the foot of the wall. She wears it, rolls over people in it,
-// and from half health on everything she does is on fire, thanks to her cherry brandy.
+// The first boss: Alinda, who lives in a dustbin at the foot of the wall. She wears it and rolls over people in it.
+// From half health on she stays on her feet and blows burning cherry brandy at them from afar.
 (()=>{
 const u=progress;
 foes.alinda={name:'ALINDA',boss:true,hp:215,body:[36,150],sight:560,waits:true,still:true,steady:true,tune:'bin',fallTime:1.5,
@@ -22,24 +22,24 @@ foes.alinda={name:'ALINDA',boss:true,hp:215,body:[36,150],sight:560,waits:true,s
       if(e.move==='swipe'&&e.timer>.15)faceHero(e);
       if(e.timer>0)return;
       e.hit=false;
-      if(e.move==='roll'){e.from=e.dir;setAi(e,'roll',e.fire?2.3:1.9,'bin');}
+      if(e.move==='roll'){e.from=e.dir;setAi(e,'roll',1.9,'bin');}
+      else if(e.move==='blow'){e.left=3;blow(e);}
       else setAi(e,'swing',e.move==='breath'?1.15:.28,e.move==='breath'?'breath':'cut');
     }else if(e.ai==='roll'){
-      const v=e.fire?470:405,x=e.x;
+      const v=405,x=e.x;
       surge(e,e.dir*v,dt);e.walk+=v*dt/31;
       e.beat=(e.beat||0)+dt;if(e.beat>.3){e.beat=0;audio.fx('bin');}
-      if(e.fire&&Math.random()<dt*50)burst(e.x+rand(-30,30),ground-rand(5,60),Math.random()<.5?'#ff8a2e':'#ffd566',1,90);
       // Like a steamroller: low enough to jump, and whoever stays is ironed flat.
       if(!e.hit&&Math.abs(hero.x-e.x)<56&&ground-hero.y<70&&hurt(e,21)){hero.flat=1.1;hero.stun=.5;hero.vx=0;}
       const past=(hero.x-e.x)*e.dir<-230,wall=Math.abs(e.x-x)<v*dt*.5;
       if(past||wall||e.timer<=0){
         if(wall){shake=7;audio.fx('heavy');}
-        // On fire she comes back once more.
-        if(e.fire&&!e.back&&!wall){e.back=true;faceHero(e);e.range=420;setAi(e,'wind',.5,'scrape');}
-        else{e.back=false;setAi(e,'rest',1.5,'lid');}
+        setAi(e,'rest',1.5,'lid');
       }
     }else if(e.ai==='swing'){
-      if(e.move==='breath'){
+      if(e.move==='blow'){
+        if(e.timer<=0){if(--e.left)blow(e);else setAi(e,'rest',1.4);}
+      }else if(e.move==='breath'){
         const k=u(e);
         if(k<.8&&!e.hit&&inReach(e,90+190*Math.min(1,k*3),112))hurt(e,20);
         if(e.ai==='swing'&&e.timer<=0)setAi(e,'rest',1.3);
@@ -57,11 +57,22 @@ foes.alinda={name:'ALINDA',boss:true,hp:215,body:[36,150],sight:560,waits:true,s
   draw:alinda,drawFall:(e,f)=>topple(e,f,alinda)
 };
 function next(e,dist){
-  const move=dist>330?'roll':dist<150?(e.fire&&e.n%2===0?'breath':'swipe'):e.fire&&e.n%3===1?'breath':'roll';
-  e.n++;e.move=move;e.second=e.back=false;e.range={roll:460,breath:280}[move]||130;
-  setAi(e,'wind',{roll:.95,breath:.85}[move]||.55,move==='roll'?'scrape':move==='breath'?'flame':'warn');
+  const move=dist>=150?(e.fire?'blow':'roll'):e.fire&&e.n%2===0?'breath':'swipe';
+  e.n++;e.move=move;e.second=false;e.range={roll:460,breath:280,blow:0}[move]??130;
+  setAi(e,'wind',{roll:.95,breath:.85,blow:.85}[move]||.55,{roll:'scrape',breath:'flame',blow:'flame'}[move]||'warn');
 }
-// Her blows set the hero alight in the second phase. A roll on the ground puts it out.
+// A ball of burning brandy that sinks from her mouth to the ground. Low enough to jump, and a dodge goes through it.
+function blow(e){
+  faceHero(e);setAi(e,'swing',.62,'fireball');
+  shots.push({x:e.x+e.dir*70,y:ground-118,vx:e.dir*470,life:1.8,age:0,fire:true,
+    tick(s,dt){
+      s.x+=s.vx*dt;s.y=ground-40-78*Math.exp(-s.age*6);
+      if(Math.random()<dt*40)burst(s.x,s.y,Math.random()<.5?'#ff8a2e':'#ffd566',1,80);
+      if(!s.hit&&Math.abs(hero.x-s.x)<32&&hero.y>s.y-30&&hero.y-112<s.y&&hurt(s,17))s.life=0;
+    },
+    draw:fireball});
+}
+// Her blows and her fire set the hero alight in the second phase. A roll on the ground puts it out.
 function hurt(e,amount){
   const hp=hero.hp;
   e.hit=true;damageHero(e,amount);
@@ -133,17 +144,16 @@ function alinda(e){
     at(0,mix(-41,-34,tip)-(ai==='wind'?3*Math.abs(sin(time*50))*tip:0));
     // Seen from the end, the lying bin is a wheel with a woman in it.
     if(tip<1){ctx.rotate(tip*1.2);bin(1);restore();return;}
-    for(let i=0;i<3&&ai==='roll';i++)line(-48-i*16,-22+i*20,-78-i*22,-22+i*20,e.fire?'#ff9a3acc':'#e8eef066',4);
-    if(e.fire){glow(0,0,90,'#ff7a2a90');for(let i=0;i<7;i++){const a=-.6-i*.42;flame(cos(a)*34-8,sin(a)*34+4,.75+.2*sin(time*18+i));}}
+    for(let i=0;i<3&&ai==='roll';i++)line(-48-i*16,-22+i*20,-78-i*22,-22+i*20,'#e8eef066',4);
     ctx.rotate(turn);
     circle(0,0,37,tin[1],ink,3.4);circle(0,0,32,'#15191c','#aeb9bd',3);
     for(let i=0;i<8;i++){const a=i*pi/4;line(cos(a)*33,sin(a)*33,cos(a)*37,sin(a)*37,ink,3);}
     shape('M-24 6Q-18 26 6 25Q24 20 24 4L8 8Z','#4d5f75',ink,2);
-    at(2,-7,.72);alindaHead(0,0,{shout:true,fire:e.fire});restore();
+    at(2,-7,.72);alindaHead(0,0,{shout:true});restore();
     for(const i of [-1,1])shape('M'+(8+i*8)+' 18q8 2 11 9q-8 5 -14 -2Z',skinTone,ink,1.8);
     restore();return;
   }
-  const run=Math.abs(e.vx)>20&&ai!=='swing',swipe=e.move==='swipe'&&(ai==='wind'||ai==='swing'),breath=e.move==='breath'&&(ai==='wind'||ai==='swing');
+  const run=Math.abs(e.vx)>20&&ai!=='swing',swipe=e.move==='swipe'&&(ai==='wind'||ai==='swing'),breath=['breath','blow'].includes(e.move)&&(ai==='wind'||ai==='swing');
   const peek=ai==='peek'?smooth(clamp(k*2.4,0,1)):1,duck=ai==='wind'&&e.move==='roll'?k/.45:0,bob=run?3*Math.abs(sin(e.walk)):0;
   if(peek>=1)ragLegs(e,-50,run?17:0);
   const rise=mix(0,37,peek)+bob,sit=mix(62,0,peek)+46*duck;
@@ -169,7 +179,7 @@ function alinda(e){
   circle(...hand,6,skinTone,ink,1.8);grime([hand[0],hand[1],2]);
   if(spark){at(34,-46);box(-3,0,7,12,'#c23b30');flame(0,-2,.5+.2*sin(time*30));circle(0,9,5.4,skinTone,ink,1.8);restore();}
   if(drink>.66&&drink<.95){at(24,-44);ctx.rotate(-.25);fireCone(150,(drink-.66)/.29);restore();}
-  if(breath&&ai==='swing'){at(24,-42);ctx.rotate(.3);fireCone(255,k);restore();}
+  if(breath&&ai==='swing'){at(24,-42);ctx.rotate(.3);fireCone(e.move==='blow'?120:255,k);restore();}
   if(breath&&ai==='wind')glow(24,-44,22+34*k,'#ff9a3ac0');
   restore();
   // The bin hides the rest of her.
@@ -180,6 +190,15 @@ function alinda(e){
   restore();
 }
 const mixPoint=(a,b,k)=>[mix(a[0],b[0],k),mix(a[1],b[1],k)];
+function fireball(s){
+  const on=clamp(s.life*4,0,1);
+  at(s.x,s.y,Math.sign(s.vx),1);ctx.globalAlpha=on;
+  glow(0,0,92,'#ff6a1a90');
+  for(let i=7;i>0;i--){ctx.globalAlpha=on*(1-i/9);circle(-i*13,4*sin(time*24+i),22-i*2,i%2?'#ff5a1a':'#ff8f2a');}
+  ctx.globalAlpha=on;ctx.rotate(-pi/2);flame(0,16,1.15);ctx.rotate(pi/2);
+  circle(0,0,23,'#ff8420');circle(3,0,15,'#ffcf4d');circle(6,0,8,'#fff6cf');
+  restore();
+}
 // Burning brandy, widest in the middle of its way.
 function fireCone(length,k){
   const on=Math.min(1,k*3)*clamp((1-k)*5,0,1),far=length*Math.min(1,k*3);
@@ -195,6 +214,7 @@ function fireCone(length,k){
 audio.extend(({noise,note})=>({fx:{
   lid(t){noise(3200,'bandpass',.45,.25,.001,t);for(const [f,d] of [[640,0],[910,.02],[1330,.03]])note(f,.12,.6,.001,t+d,'triangle',f*.97);},
   bin(t){noise(700,'bandpass',.45,.2,.004,t);for(const [f,d] of [[210,0],[333,.04],[470,.11]])note(f,.12,.22,.002,t+d,'triangle',f*.9);},
+  fireball(t){noise(700,'bandpass',.7,.5,.02,t);note(140,.16,.4,.02,t,'sawtooth',55);},
   breath(t){noise(900,'bandpass',.7,1.1,.08,t);noise(260,'lowpass',.6,1.1,.1,t);note(90,.14,1,.1,t,'sawtooth',60);}
 },tunes:{bin:{step:60/104/4,steps:64,play(n,t){
   // Dustbin drums, a tipsy accordion and a tuba that has seen better days.
