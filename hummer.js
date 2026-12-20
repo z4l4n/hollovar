@@ -31,7 +31,7 @@ const junk=[[700,240,'bin'],[760,500,'cone'],[730,530,'cone'],[420,470,'bin'],[6
 const flock=[[740,300],[560,1200],[1000,200],[1150,430],[1430,150],[1740,480],[980,930],[1150,1120],[1500,1010],[1710,1150]]
   .flatMap(([x,y])=>[[0,0],[54,20],[-32,48],[16,-52]].map(([a,b])=>[x+a,y+b]));
 const angry=[[1320,110],[1770,665],[1560,860],[1010,560]];
-const fieldGoal=40;
+const fieldGoal=35;
 let car,marks,stains,props,floats,corn,nitros,bar=0;
 // The farmer tells his story once in a run, not after every death.
 let told=null;
@@ -588,7 +588,7 @@ function dashboard(){
       label(hero.x>1860?'Tolass ki az istállóból!  ←':'Állj be az iskola parkolójába, a zölden villogó helyre!',640,600,touch.on?25:22,'#b6ffd0',1);
       if(car.parked){box(560,622,160,10,'#07120bd0');box(562,624,156*clamp(car.parked/parkTime,0,1),6,'#39e18c');}
     }
-  }else if(!car.open&&time-car.born<6)label('Üss el 40 varjút a kukoricásban! A vörös szemű visszatámad, a kék palack nitro.',640,600,touch.on?25:22,ivory,1);
+  }else if(!car.open&&time-car.born<6)label('Üss el '+fieldGoal+' varjút a kukoricásban! A vörös szemű visszatámad, a kék palack nitro.',640,600,touch.on?25:22,ivory,1);
 }
 
 // --- The story: the farmer, his corn and his car, seen from the side ---

@@ -50,12 +50,11 @@ function skyLayer() {
     glow(1300-scroll,466,207+sin(time*6)*10,'#f8721e47');
     box(0,0,W,H,'#0e071233');return;
   }
-  const offset=stage===1?145+camX*.084:stage===3?1180+(camX-5400)*.08:stage===priestStage?1290:camX*.084;
+  const offset=stage===1?145+camX*.084:stage===3?1180+(camX-5400)*.08:camX*.084;
   const h=772, y=-camY*.103;
   ctx.drawImage(sky,-offset,y,1372,h);
   at(2744-offset,y,-1,1);ctx.drawImage(sky,0,0,1372,h);restore();
   box(0,0,W,H,'#03132726');
-  if(stage===priestStage)box(0,0,W,H,'#52142738');
   if(stage===3)box(0,0,W,H,'#1b3f393d');
   if(flash>0)box(0,0,W,H,'rgba(200,225,255,'+flash*(.6+.4*sin(time*32))+')');
   // Mist between the distant castle and the battlements.
@@ -149,27 +148,6 @@ function bridge() {
     restore();
   }
   restore();
-}
-function pillars(){
-  if(stage!==priestStage)return;
-  // The columns were placed when this stage began at 8840.
-  const view=camX-gates[stage-1]+8840;
-  for(let i=12;i<23;i++){
-    let x=1700+i*378-view*.83;
-    if(x<-405||x>W+345)continue;
-    at(x,ground-camY+15);
-    ctx.globalAlpha=.61;
-    shape('M-30 20V-730H61V-479Q65 -402 189 -526Q317 -402 320 -479V-730H408V20H335V-243Q333 -333 189 -459Q45 -333 43 -243V20Z','#0a1520');
-    box(-40,-273,95,24,'#14202d');box(-50,-291,116,14,'#172431');
-    box(-21,-244,13,281,'#1c2831');
-    if(i%2===0){
-      line(43,-331,149,-331,ink,6);
-      shape('M62 -330H138V-123L122 -167L113 -149L98 -93L82 -136L71 -104Z','#511822');
-      shape('M98 -286L118 -252L98 -216L78 -252Z',null,'#ad8966',2);
-      circle(98,-252,22,null,'#ad8966',2);
-    }
-    restore();
-  }
 }
 function gate(x,open) {
   at(x,ground);
@@ -340,6 +318,7 @@ function hud() {
   }
   label(Math.ceil(p.hp)+' / '+p.max,105,30,13,ivory,1,'Georgia','left');
   if(!touch.on)label('E   ·   Gyógyital   × '+p.potions,101,103,15,gold,.5,'Georgia','left');
+  if(p.sting)stingIcon(touch.on?98:126);
   restore();
   label(zones[stage].toUpperCase(),touch.on?1150:1230,44,touch.on?21:17,ivory,3,'Georgia','right');
   if(!touch.on)label('ESC   Szünet'+(audio.muted?'      M   Néma':''),1230,74,13,gold,1,'Arial','right');
@@ -361,13 +340,15 @@ function hud() {
     label('Lépj a fénybe   ›',640,633,26,ivory,2);
   }else if(stage===1&&p.x<2290) {
     label('Ugorj át a vagonok között!'+(touch.on?'':'     ↑'),640,645,touch.on?23:19,ivory,1);
-  }else if(lands[stage]?.hint&&p.x<gates[stage-1]+330){
+  }else if(lands[stage]?.hint&&p.x<gates[stage-1]+330&&!farewell&&!enemies.some(e=>e.boss&&e.active)){
     label(lands[stage].hint,640,645,touch.on?23:19,ivory,1);
   }
   const boss=enemies.find(e=>e.boss&&e.active);
   if(p.perfect>0)label(p.parried?'HÁRÍTÁS':'TÖKÉLETES KITÉRÉS',640,153,20,gold,3);
   else if(p.reborn>0)label('FŐNIXHAMU',640,153,24,'#ffb45a',4);
-  else if(p.pickup>0)label('+1 GYÓGYITAL',640,153,20,gold,3);
+  else if(p.stung>0){
+    label('A TERMÁLVÍZ CSÍPÉSE',640,153,24,'#d6f26a',4);label('A pap áldása: minden csapásod tovább csíp',640,182,touch.on?20:17,ivory,1);
+  }else if(p.pickup>0)label('+1 GYÓGYITAL',640,153,20,gold,3);
   if(!boss&&!cleared&&!land?.drive&&enemies.every(e=>e.x<camX)){
     label('‹   Ellenfél maradt mögötted',640,653,20,gold);
   }
@@ -384,6 +365,12 @@ function hud() {
     }
   }
   restore();
+}
+// A drop of the priest's thermal water. The blessing lasts until the end of the run.
+function stingIcon(y){
+  glow(107,y-5,15,'#c4e84e80');
+  shape('M107 '+(y-16)+'Q117 '+(y-3)+' 113 '+(y+1)+'Q107 '+(y+6)+' 101 '+(y+1)+'Q97 '+(y-3)+' 107 '+(y-16)+'Z','#b9de3f',ink,1.6);
+  label('A termálvíz csípése',122,y,14,'#d6f26a',.5,'Georgia','left');
 }
 function roleChoice(){
   weapons.forEach((w,i)=>{
@@ -485,7 +472,7 @@ function draw(){
   if(shake)ctx.translate(rand(-shake,shake),rand(-shake,shake));
   const land=lands[stage];
   if(land?.drive){land.draw();restore();finish();return;}
-  skyLayer();pillars();
+  skyLayer();
   at(-camX,-camY);
   opening();
   if(stage===1)train();else if(land?.floor)land.floor();else bridge();
@@ -842,12 +829,22 @@ function jointSmoke(x,y,bob,speed){
   }
   restore();
 }
+// The priest drops to his knees and calls for the mouse, but dies before he can finish.
+function lastWords(e){
+  const t=farewellTimes.novice-e.life,late=2.1,k=clamp((t-late)/.5,0,1)**2;
+  at(e.x,e.y);ctx.globalAlpha=clamp(e.life*2,0,1);
+  ctx.rotate(e.dir*(-1.47*k+.05*sin(t*7)*(1-k)));ctx.translate(-e.x,-e.y);figure(e);restore();
+  const x=e.x-e.dir*195*k,y=e.y-mix(205,50,k);
+  if(t<late)bubble('Cinci, neked kell megállí...',x,y,t-.2,9);
+  else bubble('Cinci, neked kell megállí...aaahh',x,y,t-late,farewellTimes.novice-late);
+}
 // Cutsu lies there, takes a drag and makes his promise.
 function goodbye(e){
-  const t=farewellTime-e.life,fade=clamp(e.life*2,0,1),k=Math.min(1,t*3)**2;
+  if(e.kind==='novice'){lastWords(e);return;}
+  const t=farewellTimes.cutsu-e.life,fade=clamp(e.life*2,0,1),k=Math.min(1,t*3)**2;
   at(e.x,e.y,e.dir,1);ctx.globalAlpha=fade;at(38*k,-16*k);ctx.rotate(-1.5*k);cutsu(e,0);restore();restore();
   // His head lies behind him. The tail of the bubble points at it.
-  if(t>=.35)bubble('GG bástya, inkább helpelek legközelebb neked 🙂',e.x+e.dir*(3-77*k),e.y-mix(140,46,k),t-.35,farewellTime-.35);
+  if(t>=.35)bubble('GG bástya, inkább helpelek legközelebb neked 🙂',e.x+e.dir*(3-77*k),e.y-mix(140,46,k),t-.35,farewellTimes.cutsu-.35);
 }
 function speechBubble(e){
   if(!e.say)return;

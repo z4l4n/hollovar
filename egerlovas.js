@@ -645,7 +645,7 @@ function drawFall(e,f){
   }
   restore();
 }
-foes.rider={name:'AZ EGÉRLOVAS',boss:true,hp:520,scale:1,body:[92,118],sight:760,waits:true,steady:true,still:true,tune:'chase',fallTime:3.3,
+foes.rider={name:'CINCI, AZ EGÉRLOVAS',boss:true,hp:520,scale:1,body:[92,118],sight:760,waits:true,steady:true,still:true,tune:'chase',fallTime:3.3,
   blocks:e=>!!e.doom,
   trap:{set:setTrap,usable:()=>atLever()&&!!awake(),use:pull,back:trapBack,front:trapFront},
   tick,draw,drawFall,onFall};

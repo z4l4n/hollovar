@@ -13,17 +13,17 @@ let nextStorm=7, attackBuffer=0, jumpBuffer=0, dodgeBuffer=0, combo=0, lastCut=-
 let kills=0, deaths=0, best=null, awakenings=0;
 // What does not come back on this stage: beaten bosses and collected potions.
 let slain=new Set(), taken=new Set();
-const zones=['Külső várfal','A kísértetvonat','A várkonyha','A holtak hídja','Varjúváros','Az iskola','A sajtpince','A harangtorony','A vastelep'];
-const finalStage=zones.length-1,priestStage=7;
+const zones=['Külső várfal','A kísértetvonat','A várkonyha','A holtak hídja','Varjúváros','Az iskola','A sajtpince','A vastelep'];
+const finalStage=zones.length-1,priestStage=6;
 const slowDuration=5;
 let joint=null,tub=null,radio=null,candle=null;
 // The leaf calls Cutsu, who then fights at the hero's side.
 let leaf=null,ally=null;
 // Grows out of him when he dies. Rolled and smoked, it brings back his soul.
 let hemp=null;
-// Beaten as an enemy, Cutsu says goodbye and promises to help.
+// Those who still have something to say when they are beaten. Drawn by art.js.
 let farewell=null;
-const farewellTime=5;
+const farewellTimes={cutsu:5,novice:3.6};
 // Seconds left of the opening title, which fades over the play scene.
 const openingTime=3.2;
 let openingLeft=0;
@@ -72,7 +72,7 @@ function build(){
   const p=hero,has=gift=>p.blessings.includes(gift);
   p.max=100+(has('heart')?40:0);
   p.power=weapon.power*(has('power')?1.2:1);
-  p.medicine=48+(has('flask')?20:0);
+  p.medicine=1.05*(48+(has('flask')?20:0));
   p.flasks=has('flask')?5:3;
 }
 function state(s) {
@@ -89,9 +89,9 @@ function reset() {
   stage=kills=deaths=0;wipe();
   hero={x:438,y:plank,vx:0,vy:0,dir:1,walk:0,grounded:true,coyote:.1,hp:100,max:100,full:100,flasks:3,smoke:0,burn:0,flat:0,
     stamina:100,wait:0,inv:0,stun:0,dash:0,cut:0,recover:0,heal:0,potions:3,power:28,regen:33,cost:25,
-    land:0,parry:0,guardWait:0,perfect:0,pickup:0,paint:0,crit:0,slow:0,leech:0,pace:1,thorns:0,wings:false,airJump:false,phoenix:false,reborn:0,medicine:48,blessings:[],hit:new Set()};
+    land:0,parry:0,guardWait:0,perfect:0,pickup:0,paint:0,crit:0,slow:0,leech:0,pace:1,thorns:0,wings:false,airJump:false,phoenix:false,reborn:0,medicine:48,sting:false,stung:0,blessings:[],hit:new Set()};
   build();
-  gates=[2030,3790,5900,8840,9840,12840,14940,16470,19170];
+  gates=[2030,3790,5900,8840,9840,12840,14940,17640];
   spawn();
 }
 // Full health and flasks, and everybody but the bosses is back. A finished stage stays empty.
@@ -122,8 +122,8 @@ function enemy(x,kind) {
 }
 function spawn(){
   cleared=false;gateTime=0;leaf=ally=hemp=null;
-  tub=stage===priestStage?{x:gates[stage-1]+1140}:null;
-  candle=stage===priestStage?{x:gates[stage-1]+958,fell:0}:null;
+  tub=stage===priestStage?{x:gates[stage-1]+980}:null;
+  candle=stage===priestStage?{x:gates[stage-1]+798,fell:0}:null;
   radio=stage===1?{x:3622}:null;
   const land=lands[stage],left=stage?gates[stage-1]:500;
   joint={x:[1130,2760,5370,7170][stage]||left+(land?.joint||570),y:ground-177};
@@ -131,7 +131,7 @@ function spawn(){
     stage===2?[[4430,4610,96],[4740,4890,181],[5010,5170,245]]:[];
   ledges=platforms.map(([left,right,height],i)=>({id:i,left,right,y:ground-height,potion:i===platforms.length-1}));
   const kinds=stage===0?['smoker','crow','alinda']:['shade','crow',pick(['shade','heavy']),'heavy'];
-  enemies=stage===priestStage?[enemy(left+880,'novice')]:kinds.map((kind,i)=>enemy(left+560+i*310+rand(-54,54),kind));
+  enemies=kinds.map((kind,i)=>enemy(left+560+i*310+rand(-54,54),kind));
   if(!stage){
     enemies[0].x=970;enemies[1].x=1380;enemies[2].x=1800;
   }
@@ -224,6 +224,13 @@ function damageHero(e,amount) {
     deaths++;state('dead');audio.fx('dead');
   }
 }
+// The gift of the beaten priest: every blow goes on stinging for a while, but never finishes anybody.
+const stingShare=.1,stingTime=2;
+function sting(e,dt){
+  const bite=Math.min(e.sting,e.stingRate*dt);
+  e.sting-=bite;e.hp=Math.max(Math.min(e.hp,1),e.hp-bite);
+  if(Math.random()<dt*16)burst(e.x+rand(-22,22),e.y-rand(30,100)*e.scale,'#c4e84e',1,50);
+}
 function hitEnemy(e,dir=hero.dir,critical=combo===3,force=1) {
   const p=hero;
   e.active=true;
@@ -235,7 +242,9 @@ function hitEnemy(e,dir=hero.dir,critical=combo===3,force=1) {
     // Nothing can hurt him before the fight begins.
     burst(e.x-dir*24,e.y-96,'#ffe19a',12,150);audio.fx('holy');return;
   }
-  e.hp=Math.max(0,e.hp-p.power*force*(critical?1.6:1));e.blink=.14;
+  const damage=p.power*force*(critical?1.6:1);
+  e.hp=Math.max(0,e.hp-damage);e.blink=.14;
+  if(p.sting){e.sting=(e.sting||0)+damage*stingShare;e.stingRate=e.sting/stingTime;}
   const planted=e.kind==='beaver'&&e.ai!=='idle'||foes[e.kind]?.steady;
   if(!e.boss&&!planted&&(!e.heavy||e.ai==='idle')&&e.ai!=='flop')e.stun=.15;
   if(!planted)e.impulse=dir*weapon.push*(critical?1.45:1)*force*(e.boss?.23:1);
@@ -250,20 +259,21 @@ function defeat(e,dir){
   const p=hero;
   if(e.kind==='tata')clouds=[];
   const life=foes[e.kind]?.fallTime||.47;
-  if(e.kind==='cutsu')farewell={...e,ai:'down',life:farewellTime};
+  if(farewellTimes[e.kind])farewell={...e,ai:e.kind==='novice'?'rest':'down',blink:0,vx:0,y:ground,life:farewellTimes[e.kind]};
   else fallen.push({...e,dir:foes[e.kind]?.fallTime?e.dir:dir,life,active:false,ai:'idle',blink:0});
   foes[e.kind]?.onFall?.(e);
   burst(e.x,e.y-62,'#131322',55,245);
   burst(e.x,e.y-50,'#bee9f3',27);
   // A beaten boss leaves a potion behind, so there is something to drink before the gate.
   if(e.boss){slain.add(e.id);p.potions++;}
+  if(e.kind==='novice'){p.sting=true;p.stung=4;burst(p.x,p.y-60,'#c4e84e',40,200);audio.fx('holy');}
   kills++;
   p.hp=Math.min(p.max,p.hp+p.leech);
 }
 // Pick the closest visible opponent once at release. Arrows never steer in flight.
 function tickPlayer(dt) {
   const p=hero, movement=+(keys.has('KeyD')||keys.has('ArrowRight'))- +(keys.has('KeyA')||keys.has('ArrowLeft'));
-  for(const k of ['wait','stun','inv','cut','dash','recover','coyote','land','parry','guardWait','perfect','pickup','paint','reborn','flat'])p[k]=Math.max(0,p[k]-dt);
+  for(const k of ['wait','stun','inv','cut','dash','recover','coyote','land','parry','guardWait','perfect','pickup','stung','paint','reborn','flat'])p[k]=Math.max(0,p[k]-dt);
   if(p.heal>0){
     p.heal=Math.max(0,p.heal-dt);
     if(!p.heal){
@@ -586,6 +596,7 @@ function tickNovice(e,dt){
   }else if(e.ai==='rush'){
     e.vx=e.dir*(angry?545:450);
     e.x=clamp(e.x+e.vx*dt,gates[stage-1]+60,gates[stage]-60);e.walk+=dt*(angry?17:14);
+    ram(e,60);
     if(Math.random()<dt*38)burst(e.x+e.dir*40,e.y-122,Math.random()<.5?'#ff8a2e':'#ffd566',1,70);
     if(dx*e.dir<-35||e.timer<=0)next('rest',.95);
     else if(dx*e.dir<118)next('swing',.34,'palm');
@@ -618,6 +629,7 @@ function tickEnemy(e,dt) {
   const waits=own?.waits?.call?own.waits(e):(own?.waits||['bboy','tata'].includes(e.kind))&&enemies.some(o=>o!==e);
   if(!e.active&&waits)return;
   e.blink=Math.max(0,e.blink-dt);e.vx=0;
+  if(e.sting>0)sting(e,dt);
   const vehicle=e.kind==='bike'||e.kind==='jeep';
   if(!e.active&&!e.boss&&!vehicle&&!own?.still){
     e.turn-=dt;

@@ -1,6 +1,6 @@
-// Stage 9: the scrapyard. Skeletons in rusty wheels, bikers, a fridge that bites, Brown Jipo once more, and ChuVee with his pockets full.
+// Stage 8: the scrapyard. Skeletons in rusty wheels, bikers, a fridge that bites, Brown Jipo once more, and ChuVee with his pockets full.
 (()=>{
-const land=8,begin=()=>gates[land-1];
+const land=7,begin=()=>gates[land-1];
 const rust=['#8d4a2a','#5c6b70','#7a6a3a','#6e2f2a','#3f5a52'];
 const u=e=>e.wind?clamp(1-e.timer/e.wind,0,1):1;
 const face=(e,foe=hero)=>{e.dir=Math.sign(foe.x-e.x)||1;};
@@ -68,7 +68,8 @@ function help(a,dt){
     a.vx=a.dir*170;a.x=clamp(a.x+a.vx*dt,begin()+60,gates[stage]-65);
     if(boss&&!a.hit&&Math.abs(boss.x-a.x)<105){
       a.hit=true;
-      const power=hero.power;hero.power=38;hitEnemy(boss,a.dir,false);hero.power=power;
+      const {power,sting}=hero;
+      Object.assign(hero,{power:38,sting:false});hitEnemy(boss,a.dir,false);Object.assign(hero,{power,sting});
     }
     if(a.timer<=0)setAi(a,'rise',.5);
   }else if(a.ai==='rise'&&a.timer<=0)setAi(a,'toke',1.5,'smoke');
@@ -192,8 +193,8 @@ function knife(e,foe){
   shots.push({x:e.x+e.dir*46,y:ground-76,vx:e.dir*640,vy:0,life:1.7,age:0,knife:true,
     tick(s,dt){
       s.x+=s.vx*dt;s.y+=s.vy*dt;
-      if(foe===ally&&standing()&&Math.abs(ally.x-s.x)<30){hurtAlly(15.84);s.life=0;return;}
-      if(Math.abs(hero.x-s.x)<27&&s.y>hero.y-108&&s.y<hero.y){damageHero(s,15.12);if(!hero.dash){s.life=0;burst(s.x,s.y,'#dfe9ee',8);}}
+      if(foe===ally&&standing()&&Math.abs(ally.x-s.x)<30){hurtAlly(15.048);s.life=0;return;}
+      if(Math.abs(hero.x-s.x)<27&&s.y>hero.y-108&&s.y<hero.y){damageHero(s,14.364);if(!hero.dash){s.life=0;burst(s.x,s.y,'#dfe9ee',8);}}
     },
     draw(s){
       at(s.x,s.y,Math.sign(s.vx),1);ctx.rotate(s.age*21);
