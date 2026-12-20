@@ -7,7 +7,8 @@ const touch=(()=>{
 
   const icons={
     sword:'M20.5 3.5L10 14M20.5 3.5L19 8 11.5 15.5M20.5 3.5L16 5 8.5 12.5M6.5 11.5L12.5 17.5M8.5 15.5L4 20',
-    bow:'M6 4C14.5 4.5 19.5 9.5 20 18M6 4L20 18M4 20L21 3M16.5 3H21V7.5',
+    fist:'M4 13V6Q6 3 8 6V4Q10 1 12 4Q15 2 16 6Q20 4 20 8V14L17 20H7L3 14Q2 9 10 11L13 14',
+    axe:'M3 21L18 3M10 6L17 3Q18 8 22 10L16 16Q15 10 10 6Z',
     jump:'M6 12L12 6L18 12M6 18L12 12L18 18',
     dodge:'M3 8H8M2 12H9M3 16H8M13 5L20 12L13 19',
     shield:'M12 3L19 6V11C19 16 16 19 12 21C8 19 5 16 5 11V6ZM12 7V16M9 10.5H15',
@@ -109,7 +110,7 @@ const touch=(()=>{
     if(scene==='gift'||scene==='heads'){
       const i=[0,1,2].find(i=>Math.abs(x-(317+i*323))<=158&&y>=225&&y<=550);
       if(i!=null)scene==='gift'?choose(i):wear(i);
-    }else if(['title','dead','won'].includes(scene)&&y>572&&y<654&&Math.abs(x-640)<260)archer=x>=640;
+    }else if(['title','dead','won'].includes(scene)&&y>572&&y<654&&Math.abs(x-640)<360)selectWeapon(x);
     else if(scene==='dead'&&y>660)action('KeyR');
     else if(scene!=='play'){
       if(scene==='title')goFull();
@@ -155,10 +156,10 @@ const touch=(()=>{
     show('learn',scene==='pause'||scene==='play',v=>pad.classList.toggle('learn',v));
     // Behind the wheel the same buttons drive the car.
     const driving=!!lands[stage]?.drive;
-    show('weapon',driving?'car':archer?'bow':'sword',v=>{
-      pad.classList.toggle('archer',v!=='sword');
-      attack.firstChild.outerHTML=icon({car:'sound',bow:'bow',sword:'sword'}[v]);
-      attack.lastChild.textContent=attack.ariaLabel={car:'Duda',bow:'Lövés',sword:'Vágás'}[v];
+    show('weapon',driving?'car':weapon.id,v=>{
+      pad.classList.toggle('driving',driving);
+      attack.firstChild.outerHTML=icon(driving?'sound':v);
+      attack.lastChild.textContent=attack.ariaLabel={car:'Duda',axe:'Csapás',fist:'Ütés',sword:'Vágás'}[v];
       jump.lastChild.textContent=jump.ariaLabel=driving?'Gáz':'Ugrás';
       dodge.lastChild.textContent=dodge.ariaLabel=driving?'Kézifék':'Kitérés';
       ring.firstChild.textContent=driving?'Kormány':'Futás';
@@ -166,7 +167,7 @@ const touch=(()=>{
     show('muted',audio.muted,v=>{sound.innerHTML=icon(v?'mute':'sound');});
     show('sit',lands[stage]?.usable?.()||(lands[stage]?.drive?'Szerelés':'Ital'),v=>{potion.children[1].textContent=potion.ariaLabel=v;});
     show('potions',hero.potions,v=>{count.textContent=v;potion.classList.toggle('low',!v);});
-    show('tired',hero.stamina<(driving?30:archer?16:18),v=>attack.classList.toggle('low',v));
+    show('tired',hero.stamina<(driving?30:weapon.cost),v=>attack.classList.toggle('low',v));
     show('slow',hero.stamina<hero.cost,v=>dodge.classList.toggle('low',v));
   }
 

@@ -13,7 +13,9 @@ const fence=[[-200,-200,size[0]+400,200],[-200,size[1],size[0]+400,200],[-200,0,
 // The car park of the school: three bays along its wall. A teacher took the first one, the middle one is for the hero.
 const lot={x:618,y:798,w:190,h:276},bay={x:704,y:936},parkTime=.5;
 const parked=[[848,'#8c2f38']].map(([y,c])=>({x:644,y:y-29,w:120,h:58,c}));
-const solids=[...houses,...trees,...fence,...parked];
+const gate=fence.at(-1),stableEnd=2600;
+const solids=[...houses,...trees,...fence,...parked,
+  {x:1860,y:0,w:740,h:570},{x:1860,y:760,w:740,h:540},{x:stableEnd,y:0,w:100,h:1300}];
 // Two blocks of town in the west, with pavement around them. Between them runs the road.
 const townEdge=830,street=665,track=1320;
 const blocks=[[190,380],[760,350]].map(([y,h])=>({x:190,y,w:460,h}));
@@ -48,6 +50,13 @@ lands[land]={
     camera(1);
     return [...flock,...angry].map(([x,y],i)=>Object.assign(enemy(x,'varju'),{y,fierce:i>=flock.length,turnTo:rand(-Math.PI,Math.PI),z:0,timer:rand(.5,3)})).map(e=>(pushOut(e,16),e));
   },
+  nextWave(){
+    if(car.open)return false;
+    if(!car.talk){
+      car.talk=12;car.vx=car.vy=car.speed=car.nitro=0;audio.fx('oldman');
+    }
+    return true;
+  },
   tick,press,draw(){if(car.intro>0)story();else town();},hud:dashboard
 };
 foes.varju={hp:1,body:[16,30],tick(){},draw(){}};
@@ -55,6 +64,10 @@ foes.varju={hp:1,body:[16,30],tick(){},draw(){}};
 // --- Driving ---
 const held=(...codes)=>codes.some(k=>keys.has(k));
 function press(k){
+  if(car.talk){
+    if(car.talk<11.5&&['Space','Enter','KeyJ','Click'].includes(k))openStable();
+    return;
+  }
   if(car.intro>0){if(introTime-car.intro>.5&&['Space','Enter','KeyJ','KeyE','Click'].includes(k))setOff();return;}
   if(k==='Space'||k==='KeyJ'||k==='Click')horn();
   if(k==='KeyE'&&hero.potions&&hero.hp<hero.max&&!cleared){hero.potions--;hero.hp=Math.min(hero.max,hero.hp+hero.medicine);audio.fx('wrench');float(hero.x,hero.y-50,'MEGSZERELVE','#ffcf8a');}
@@ -70,6 +83,7 @@ function float(x,y,text,c){floats.push({x,y,text,c,age:0});}
 function pushOut(o,r){
   let wall=null;
   for(const b of solids){
+    if(b===gate&&car.open)continue;
     const x=clamp(o.x,b.x,b.x+b.w),y=clamp(o.y,b.y,b.y+b.h);let dx=o.x-x,dy=o.y-y,d=Math.hypot(dx,dy);
     if(d>=r)continue;
     if(!d){
@@ -92,16 +106,16 @@ function steerCar(dt){
   const top=topSpeed*hero.pace*(car.nitro>0?1.55:1);
   if(car.nitro>0){car.nitro-=dt;fwd=Math.min(top,fwd+1500*dt);}
   else if(fwd>top)fwd=Math.max(top,fwd-500*dt);
-  if(gas&&fwd<top)fwd=Math.min(top,fwd+(fwd<0?900*dt:(530-470*fwd/top)*dt));
-  if(brake)fwd=fwd>15?fwd-820*dt:Math.max(-190,fwd-330*dt);
+  if(gas&&fwd<top)fwd=Math.min(top,fwd+(fwd<0?900*dt:(665-570*fwd/top)*dt));
+  if(brake)fwd=fwd>15?fwd-820*dt:Math.max(-245,fwd-440*dt);
   if(!gas&&!brake)fwd*=Math.exp(-.7*dt);
   if(hand)fwd*=Math.exp(-1.1*dt);
   if(car.nitro>0)fwd=Math.min(fwd,top);
   // Feathers on the road are as good as ice.
   car.feathers=stains.slice(-14).some(p=>Math.hypot(p.x-hero.x,p.y-hero.y)<58);
-  side*=Math.exp(-(hand?1.5:car.feathers?2.2:6.5)*dt);
-  car.steer=mix(car.steer,turn,1-Math.exp(-12*dt));
-  car.a+=car.steer*2.75*clamp(Math.abs(fwd)/150,0,1)*Math.sign(fwd)*(hand?1.45:1)*(1-.22*Math.min(1,Math.abs(fwd)/top))*dt;
+  side*=Math.exp(-(hand?1.5:car.feathers?3.2:9)*dt);
+  car.steer=mix(car.steer,turn,1-Math.exp(-18*dt));
+  car.a+=car.steer*3.48*clamp(Math.abs(fwd)/95,0,1)*Math.sign(fwd)*(hand?1.45:1)*(1-.22*Math.min(1,Math.abs(fwd)/top))*dt;
   // The speed keeps its old direction for a moment, that is what makes the car slide.
   car.vx=c*fwd-s*side;car.vy=s*fwd+c*side;
   hero.x+=car.vx*dt;hero.y+=car.vy*dt;
@@ -136,10 +150,16 @@ function splat(e){
   stains.push({x:e.x,y:e.y,a:rand(0,6),s:rand(1,1.5)});
   burst(e.x,e.y,'#11131f',34,260);burst(e.x,e.y,'#a3202a',14,190);
   const drift=car.slide>85;
-  float(e.x,e.y-24,car.chain>1?car.chain+'x  '+['DUPLA KÁR!','TOLLPÁRNA!','KÁR ÉRTÜK!','VARJÚAPOKALIPSZIS!'][Math.min(car.chain-2,3)]:drift?'DRIFTKÁR!':'KÁR!',car.chain>1||drift?'#ffd23f':'#fff1cf');
-  shake=Math.max(shake,5);freeze=.03;audio.fx('splat');
+  if(!e.stabled||car.chain%6===0)float(e.x,e.y-24,car.chain>1?car.chain+'x  '+['DUPLA KÁR!','TOLLPÁRNA!','KÁR ÉRTÜK!','VARJÚAPOKALIPSZIS!'][Math.min(car.chain-2,3)]:drift?'DRIFTKÁR!':'KÁR!',car.chain>1||drift?'#ffd23f':'#fff1cf');
+  if(!e.stabled||car.chain%3===0){shake=Math.max(shake,5);freeze=e.stabled?.012:.03;audio.fx('splat');}
 }
 function tickCrow(e,dt){
+  if(e.stabled){
+    if(!car.landed||car.air)return;
+    const [x,y]=seen(e);
+    if(Math.abs(x)<76&&Math.abs(y)<42&&Math.hypot(car.vx,car.vy)>60)splat(e);
+    return;
+  }
   const dx=hero.x-e.x,dy=hero.y-e.y,dist=Math.hypot(dx,dy),speed=Math.hypot(car.vx,car.vy),few=enemies.length<=4;
   const go=(a,v)=>{e.x+=Math.cos(a)*v*dt;e.y+=Math.sin(a)*v*dt;};
   e.timer-=dt;
@@ -175,7 +195,40 @@ function tickCrow(e,dt){
   else if(e.stroll>0){e.stroll-=dt;go(e.turnTo,46);}
   pushOut(e,16);
 }
+function openStable(){
+  car.open=true;car.talk=0;car.count=36;
+  for(let col=0;col<12;col++)for(let row=-1;row<=1;row++){
+    const x=2080+col*32;
+    enemies.push(Object.assign(enemy(x,'varju'),{stabled:true,y:street+row*29+rand(-4,4),turnTo:rand(-3,3),z:0}));
+  }
+  audio.fx('gate');
+}
+// The ramp guides the wheels into the chute. Keep momentum through the landing.
+function stableRun(dt){
+  if(car.air){
+    car.air=Math.max(0,car.air-dt);
+    hero.x=1850+260*(1-car.air/.36);
+    if(!car.air){
+      car.landed=true;car.skid=true;car.nitro=0;
+      shake=11;audio.fx('crash');audio.fx('skid');burst(hero.x,street,'#ffca73',40,300);
+    }
+  }else if(car.skid){
+    const braking=held('KeyS','ArrowDown','ShiftLeft','ShiftRight','KeyK');
+    car.speed=Math.max(0,car.speed-(braking?805:720)*dt);
+    hero.x+=car.speed*dt;
+    car.a=(braking?.19:.12)*Math.sin((1-car.speed/720)*Math.PI);
+    for(const i of [-1,1])marks.push([hero.x-38,street+i*22-car.a*38,car.a]);
+    if(!car.speed){car.skid=false;car.a=0;car.slide=0;}
+    else car.slide=car.speed*Math.sin(car.a);
+  }else{
+    hero.x+=720*dt;
+    hero.y=mix(hero.y,street,Math.min(1,dt*22));
+    if(hero.x>=1850){hero.x=1850;hero.y=street;car.air=.36;audio.fx('dash');}
+  }
+  car.vx=car.speed;car.vy=0;
+}
 function tick(dt){
+  if(car.talk){car.talk-=dt;if(car.talk<=0)openStable();return;}
   if(car.intro>0){
     const t=introTime-car.intro,pass=at=>t<at&&t+dt>=at;
     if(pass(.2)||pass(1.3))audio.fx('caw');if(pass(speechAt))audio.fx('oldman');if(pass(keysAt))audio.fx('keys');
@@ -184,7 +237,15 @@ function tick(dt){
   }
   for(const k of ['inv','reborn','pickup','perfect','wait'])hero[k]=Math.max(0,hero[k]-dt);
   if(!hero.wait)hero.stamina=Math.min(hero.full,hero.stamina+hero.regen*dt);
-  if(lands[land].parked)car.vx=car.vy=car.speed=car.slide=car.nitro=0;else steerCar(dt);
+  if(lands[land].parked)car.vx=car.vy=car.speed=car.slide=car.nitro=0;else if(car.launch&&(!car.landed||car.skid))stableRun(dt);
+  else{
+    steerCar(dt);
+    if(car.open&&!car.launch&&hero.x>1700&&Math.abs(hero.y-street)<88&&
+       (hero.x>=1850||car.vx>0||hero.x>1780)){
+      car.launch=true;car.nitro=1;car.speed=car.vx=720;car.a=car.vy=car.steer=0;
+      audio.fx('nitro');float(1740,street-55,'NITRO!','#7fe3ff');
+    }
+  }
   if(cleared)park(dt);
   for(const e of enemies){if(e.hp>0)tickCrow(e,dt);if(scene!=='play')return;}
   for(const n of nitros){
@@ -217,7 +278,7 @@ function park(dt){
 const halfW=640/.86,halfH=360/.86;
 function camera(k){
   car.zoom=mix(car.zoom??1.1,1.12-.26*clamp(Math.hypot(car.vx,car.vy)/topSpeed,0,1),Math.min(1,k*.5));
-  car.cx=mix(car.cx,clamp(hero.x+car.vx*.42,halfW-150,size[0]-halfW+150),k);car.cy=mix(car.cy,clamp(hero.y+car.vy*.32,halfH-150,size[1]-halfH+150),k);
+  car.cx=mix(car.cx,clamp(hero.x+car.vx*.42,halfW-150,(car.open?stableEnd:size[0])-halfW+150),k);car.cy=mix(car.cy,clamp(hero.y+car.vy*.32,halfH-150,size[1]-halfH+150),k);
   camX=car.cx-640;camY=car.cy-360;
 }
 
@@ -375,7 +436,8 @@ function nitroBottle(n){
 function hummer(){
   const broken=hero.hp<hero.max*.35;
   at(hero.x,hero.y+5);ctx.rotate(car.a);box(-64,-34,128,70,'#00000070');restore();
-  at(hero.x,hero.y);ctx.rotate(car.a);
+  const lift=car.air?Math.sin(Math.PI*car.air/.36):0;
+  at(hero.x,hero.y-56*lift,1+.24*lift);ctx.rotate(car.a);
   if(car.nitro>0)for(const i of [-1,1]){const l=70+26*sin(time*47+i*2);glow(-80,i*15,60,'#3fc8ff90');shape('M-58 '+(i*15-9)+'Q-84 '+(i*15-13)+' '+(-58-l)+' '+i*15+'Q-84 '+(i*15+13)+' -58 '+(i*15+9)+'Z','#3fa8ff');shape('M-58 '+(i*15-5)+'L'+(-58-l*.6)+' '+i*15+'L-58 '+(i*15+5)+'Z','#e6fbff');}
   if(hero.inv>0&&sin(time*42)<0)ctx.globalAlpha=.55;
   for(const [x,front] of [[38,1],[-38,0]])for(const i of [-1,1]){at(x,i*30);if(front)ctx.rotate(car.steer*.45);box(-14,-7,28,14,ink);for(let j=0;j<4;j++)line(-10+j*7,-6,-10+j*7,6,'#3a4048',2);restore();}
@@ -400,10 +462,42 @@ function beams(){
   for(const i of [-1,1]){const g=ctx.createRadialGradient(60,i*20,8,60,i*20,360);g.addColorStop(0,'#ffe9b070');g.addColorStop(1,'#ffe9b000');poly([[58,i*20],[400,i*20-110],[400,i*20+110]],g);}
   restore();restore();
 }
+function drawStable(){
+  if(!near({x:1700,y:street,w:900}))return;
+  box(1840,540,790,250,'#2d1c17');
+  for(let x=1860;x<stableEnd;x+=20){
+    box(x,570,19,190,x%40?'#765035':'#805839');
+    for(let i=0;i<5;i++){
+      const y=580+randomAt(x+i)*170;
+      line(x,y,x+8,y+5,'#c0914d',1.6);
+    }
+  }
+  for(const y of [540,760]){
+    for(let x=1840;x<2620;x+=60){
+      box(x,y,58,30,'#802e25');box(x,y,58,5,'#cc7553');box(x,y,8,30,'#522119');
+      if(x%120===40){glow(x,y+15,85,'#ffb74c70');circle(x,y+15,5,'#ffe898');}
+    }
+  }
+  box(2600,570,24,190,'#9b4e30');
+  label('ISTÁLLÓ',2080,555,20,ivory,4,'Arial');
+  if(!car.open){
+    box(1844,570,24,190,'#89392b');
+    for(const i of [-1,1])line(1845,665+i*94,1866,665-i*94,'#e1b979',4);
+    return;
+  }
+  if(!car.landed){
+    box(1740,582,120,166,'#25272c');
+    for(const y of [582,736])for(let x=1740;x<1860;x+=24)box(x,y,13,12,gold);
+    for(let x=1756;x<1850;x+=32){
+      at(x,street);shape('M-12 -39L12 0L-12 39H0L24 0L0 -39Z','#ffcc52');restore();
+    }
+    if(!car.launch)nitroBottle({x:1700,y:street,wait:0});
+  }else if(cleared)label('←  KIJÁRAT',1920,street,21,'#b6ffd0',2,'Arial');
+}
 function town(){
   save();
   ctx.translate(640,360);if(shake)ctx.translate(rand(-shake,shake)*.6,rand(-shake,shake)*.6);ctx.scale(car.zoom,car.zoom);ctx.translate(-car.cx,-car.cy);
-  streets();
+  streets();drawStable();
   for(const [x,y,a] of marks){at(x,y);ctx.rotate(a);box(-6,-4,12,8,'#0a0c0f66');restore();}
   for(const p of corn)if(p.flat&&near(p,30))cornPlant(p);
   for(const s of stains){
@@ -435,6 +529,19 @@ function town(){
 // The radio plays it, the dashboard shows the words.
 const lyrics=['Gurul a Hummer, dübörög a láda,','varjú a zebrán, lesz ma itt lárma.','Nehéz a fejem, láncom aranyból,','kár-kár a csőröd, kiszállsz a dalból.','Balra a templom, jobbra a suli,','toll van a rácson, szól ez a buli.','Dudálok egyet, megáll az ütő,','üres a környék, pihen a küllő.'];
 function dashboard(){
+  if(car.talk){
+    box(0,0,W,H,'#02061195');
+    box(58,208,1164,300,'#120f13f5');line(58,208,1222,208,gold,3);
+    farmer(1110,459,4+time%5);
+    label('TATA',108,253,23,gold,4,'Arial','left');
+    ['Köszönöm a segítséget fiatalember! De van még egy kis teendő...',
+     'betereltem még egy csomót az istállómba, azokra még ránéznél kérlek?',
+     'Van egy jó rámpa is előtte, bírja a súlyt, ha érted a célzást... :)']
+      .forEach((row,i)=>label(row,108,308+i*44,25,ivory,0,'Georgia','left'));
+    label(touch.on?'Duda   /   Tovább':'SPACE   /   Tovább',108,465,19,gold,2,'Arial','left');
+    return;
+  }
+  if(car.open&&!cleared)label(car.launch?'ISTÁLLÓ':'Hajts a keleti földúton a nitrós rámpára!  →',640,125,21,gold,1,'Arial');
   const big=touch.on?1.25:1,top=touch.on?176:146;
   at(1238,110,big);box(-214,0,222,58,'#04070cc0');box(-214,0,222,3,gold);
   label('VARJÚ',-198,30,18,gold,2,'Arial','left');label((car.count-enemies.length)+' / '+car.count,-6,30,27,ivory,1,'"Arial Black",Arial','right');restore();
@@ -454,13 +561,13 @@ function dashboard(){
     const done=lands[land].parked,seenFor=done?gateTime:car.clean;
     if(done||seenFor<2.6){
       save();ctx.globalAlpha=clamp(Math.min(seenFor*3,done?1:(2.6-seenFor)*3),0,1);box(0,130,W,150,vertical(130,150,'transparent','#02050bdd','transparent'));
-      inked(done?'LEPARKOLVA':'TISZTA A KUKORICÁS',640,192,62,['#fff6d8','#ffd23f','#e2602f'],'#1a0a04');label(done?'Kezdődik a tanítás!':'Irány az iskola!',640,246,25,ivory,2);restore();
+      inked(done?'LEPARKOLVA':'TISZTA AZ ISTÁLLÓ',640,192,62,['#fff6d8','#ffd23f','#e2602f'],'#1a0a04');label(done?'Kezdődik a tanítás!':'Irány az iskola!',640,246,25,ivory,2);restore();
     }
     if(!done){
-      label('Állj be az iskola parkolójába, a zölden villogó helyre!',640,600,touch.on?25:22,'#b6ffd0',1);
+      label(hero.x>1860?'Tolass ki az istállóból!  ←':'Állj be az iskola parkolójába, a zölden villogó helyre!',640,600,touch.on?25:22,'#b6ffd0',1);
       if(car.parked){box(560,622,160,10,'#07120bd0');box(562,624,156*clamp(car.parked/parkTime,0,1),6,'#39e18c');}
     }
-  }else if(time-car.born<6)label('Üsd el a varjakat a kukoricásban! A vörös szemű visszatámad, a kék palack nitro.',640,600,touch.on?25:22,ivory,1);
+  }else if(!car.open&&time-car.born<6)label('Üsd el a varjakat a kukoricásban! A vörös szemű visszatámad, a kék palack nitro.',640,600,touch.on?25:22,ivory,1);
 }
 
 // --- The story: the farmer, his corn and his car, seen from the side ---

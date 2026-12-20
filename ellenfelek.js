@@ -8,9 +8,9 @@ const guarded=e=>e.ai==='idle'||e.ai==='step';
 foes.dardas={hp:92,body:[28,124],sight:455,fallTime:.9,
   blocks(e,dir){
     if(dir===e.dir||!guarded(e))return false;
-    if(!archer&&combo===3){setAi(e,'rest',1.5,'crack');burst(e.x+e.dir*26,e.y-66,'#b98a55',20,200);return false;}
-    if(!archer)hero.stamina=Math.max(0,hero.stamina-8);
-    burst(e.x+e.dir*30,e.y-70,'#e8c58a',9,130);audio.fx('block');
+    if(combo===3){setAi(e,'rest',1.5,'crack');burst(e.x+e.dir*26,e.y-66,'#b98a55',20,200);return false;}
+    hero.stamina=Math.max(0,hero.stamina-8);
+    burst(e.x+e.dir*30,e.y-70,'#e8c58a',9,130);audio.fx('shieldHit');
     return true;
   },
   tick(e,dt){
@@ -83,13 +83,6 @@ function mop(e,move,wait){e.move=move;e.range=move==='jab'?188:168;setAi(e,'wind
 // for those who have already rolled. Only after it, or after a leap into nothing, does it catch its breath.
 const leapTime=.56,furyBlows=4;
 foes.crow={hp:88,body:[38,94],sight:520,steady:true,fallTime:.7,
-  blocks(e,dir){
-    if(!archer||e.ai!=='idle'||e.guard===e.phase||dir===e.dir)return false;
-    burst(e.x-dir*36,e.y-64,'#dbe7f0',12,200);audio.fx('parry');
-    // Only once before each attack, so it can still be caught while it crouches.
-    e.guard=e.phase;e.quick=true;crouch(e);
-    return true;
-  },
   tick(e,dt){
     const dx=hero.x-e.x,dist=Math.abs(dx),high=ground-hero.y>70;
     if(e.ai==='idle'){
@@ -114,14 +107,13 @@ foes.crow={hp:88,body:[38,94],sight:520,steady:true,fallTime:.7,
       if(e.timer>0)return;
       e.y=ground;shake=Math.max(shake,5);audio.fx('heavy');burst(e.x,ground-6,'#8d93a3',14,150);
       if(dist<200&&!high)fury(e,.3);
-      else if(archer&&stage&&!e.again){e.again=true;e.quick=true;crouch(e);}
-      else{e.again=false;setAi(e,'rest',.7);}
+      else{setAi(e,'rest',.7);}
     }else if(e.ai==='swing'){
       const last=e.left===1;
       if(dist>62)surge(e,e.dir*(last?620:380),dt);
       if(!e.hit&&inReach(e,112,88)){e.hit=true;damageHero(e,last?23:12);}
       if(e.ai!=='swing'||e.timer>0)return;
-      if(--e.left)setAi(e,'wind',e.left===1?.5:.17);else{e.again=false;setAi(e,'rest',.85);}
+      if(--e.left)setAi(e,'wind',e.left===1?.5:.17);else{setAi(e,'rest',.85);}
     }else if(e.timer<=0)setAi(e,'idle',0);
   },
   draw(e,h){
@@ -139,10 +131,10 @@ foes.crow={hp:88,body:[38,94],sight:520,steady:true,fallTime:.7,
   },
   drawFall:(e,f)=>topple(e,f,foes.crow.draw)
 };
-// Every second crouch takes longer, so nobody can roll by heart. After a parried arrow it is always quick.
+// Every second crouch takes longer, so nobody can roll by heart.
 function crouch(e){
   e.leapt=e.phase;e.move='leap';e.range=0;e.crouches=(e.crouches||0)+1;
-  setAi(e,'wind',e.quick?.36:e.crouches%2?.44:.8,'warn');e.quick=false;
+  setAi(e,'wind',e.crouches%2?.44:.8,'warn');
 }
 function fury(e,wait=.48){e.move='fury';e.left=furyBlows;e.range=112;setAi(e,'wind',wait,'warn');}
 

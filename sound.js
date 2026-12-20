@@ -303,7 +303,11 @@ const audio = (() => {
       case 'evade':noise(1400,'bandpass',.19,.47,.12);bell(523,.06);break;
       case 'heavy':noise(405,'lowpass',.79,.42);note(192,.42,.42,.005,t,'sine',32);bell(468,.06);break;
       case 'rail':noise(180,'lowpass',.29,.17);note(74,.067,.25,.01,t,'triangle',43);break;
-      case 'bow':noise(4400,'bandpass',.12,.19);note(245,.13,.19,.004,t,'triangle',106);break;
+      case 'jabWhoosh':noise(980,'bandpass',.15,.095,.02,t);break;
+      case 'fistHit':noise(550,'lowpass',.55,.11);note(rand(130,152),.38,.13,.002,t,'sine',47);break;
+      case 'axeHit':noise(620,'lowpass',.7,.3);note(105,.46,.32,.003,t,'triangle',32);bell(835,.045);break;
+      case 'shieldHit':noise(1700,'bandpass',.4,.065);note(210,.32,.16,.001,t,'triangle',105);bell(640,.08);break;
+      case 'lidHit':noise(3200,'highpass',.22,.1);bell(960,.13);bell(1445,.09);break;
       case 'rev':
         note(56,.17,2.52,.47,t,'triangle',132);
         note(42,.085,2.35,.24,t,'sawtooth',117);

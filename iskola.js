@@ -8,6 +8,11 @@ const ringX=()=>gates[land]-640;
 let rings={a:0,torn:0};
 lands[land]={
   rain:false,joint:1060,hint:'Becsöngettek. Igazolatlan hiányzás nincs.',
+  waiting(e){
+    const bj=enemies.find(o=>o.kind==='jipo'&&o.hp>0);
+    if(!bj)return false;
+    return e===bj?enemies.some(o=>o.hp>0&&o.home<bj.home):e.home>bj.home;
+  },
   enter(left,right){
     rings={a:0,torn:0};
     shelf(left+250,left+420,92,true);shelf(left+545,left+715,174,true);

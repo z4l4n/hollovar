@@ -28,6 +28,10 @@ function heroRunLegs(p){
 function heroFigure(p){
   const step=p.grounded===false?.64:Math.abs(p.vx)>1?sin(p.walk):0,s=p.scale||1;
   const bob=sin(time*2.75+p.x*.027)*1.4-Math.abs(step)*3;
+  const phase=swingPhase(p),fist=weapon.id==='fist',axe=weapon.id==='axe';
+  const easeAt=(start,end)=>smooth(clamp((phase-start)/(end-start),0,1));
+  const wind=easeAt(0,.27),sweep=easeAt(.27,.68),returning=easeAt(.68,1);
+  const extend=easeAt(.24,.5)*(1-easeAt(.56,1));
   const roll=p.dash>0,cut=p.cut>0,running=p.grounded&&!roll&&!cut&&!p.stun&&!p.heal&&Math.abs(p.vx)>150;
   const anim=sin(time*4+p.x*.011)*6+clamp(p.vy*.021,-12,16);
   if(p.grounded&&!roll){at(p.x,p.y,s,s*.126);glow(0,0,59,'#000000dd');restore();}
@@ -53,29 +57,51 @@ function heroFigure(p){
     limb([[4,-76],[reach,-57],[reach+20,-62-reach*.45]],11,'#141a25');circle(reach+22,-63-reach*.45,5.6,'#22262c',ink,1.6);
   }else{
     ctx.translate(0,bob+(p.heal?9:0));
-    ctx.rotate(p.stun?-.18:cut&&!archer?(combo===2?-.08:.14):step&&!archer?.08:0);
+    ctx.rotate(p.stun?-.18:cut?(-.12*wind+.29*sweep)*(1-returning):step?.08:0);
   }
   heroCoat(anim-(Math.abs(p.vx)>1?20:0));
   at(2,-84);ctx.rotate(running?-.3:p.heal?-.35:.03*sin(time*2.1));heroHead(head);restore();
-  let angle=.77+.04*sin(time*2);
-  const swing=clamp((.34-p.cut)/.27,0,1);
-  if(cut)angle=combo===2?1.26-swing*3.1:combo===3?-2.76+swing*4.12:-2.6+swing*3.65;
-  if(p.parry>0)angle=-1.24;
-  if(p.heal)angle=1.68;
-  if(archer)bow(p,running);
-  else if(running){
-    const arm=-15-sin(p.walk)*23;
-    limb([[-8,-74],[arm-9,-57],[arm-2,-40]],11,coat[0]);
-    at(arm-14,13);sword(2.41+sin(p.walk)*.15,false,false);restore();
-    circle(arm-2,-39,5.6,'#22262c','#a89576',1.4);
-  }else{
-    sword(angle,false,false);
-    limb([[-9,-76],[-14,-58],[11,-53]],11.5,coat[0]);line(-17,-66,-11,-69,'#c8d6de',2);
-    circle(13,-52,5.6,'#22262c','#a89576',1.4);
+  const ready=scene==='heads'?-1.12:(axe?-.82:.33)+.04*sin(time*2);
+  let angle=ready;
+  const reverse=combo===2&&!axe;
+  if(cut){
+    const from=reverse?1.32:axe?-2.65:-2.2,to=reverse?-1.95:axe?.35:.64;
+    angle=mix(mix(angle,from,wind),to,sweep);
+    angle=mix(angle,ready,returning);
   }
-  if(!archer&&cut&&p.cut<.265){
-    if(combo===2)arcSlash(angle,angle+1.6,126,'#ade8ffbd');
-    else arcSlash(angle-1.6,angle,combo===3?148:128,combo===3?'#ffe3aabf':'#d3efff9f');
+  if(p.parry>0)angle=-1.24;
+  if(p.heal)angle=-2.56;
+  const x=running?-2-sin(p.walk)*23:13+(fist?46:10)*extend-6*wind*(1-sweep);
+  const y=running?-40:p.parry?-81:-52-(fist?15:7)*extend;
+  limb([[-9,-76],[x*.5-17+extend*14,y+3],[x,y]],11.5,coat[0]);
+  at(x,y);
+  if(fist){
+    ctx.rotate(p.parry?-1:running?1.5:-.14);
+    shape('M-9 -9L10 -12Q19 -8 16 9L-8 10Z','#583422',ink,2);
+    for(let i=-1;i<=1;i++)circle(13,i*7,4.7,gold,ink,1.5);
+    line(-8,-8,-8,8,'#dabb86',4);
+  }else{
+    if(running)angle=2.88+sin(p.walk)*.12;
+    if(scene==='heads')ctx.scale(axe?.68:.92,axe?.68:.92);
+    if(axe){
+      ctx.rotate(angle);
+      line(-23,0,133,0,ink,10);line(-23,0,133,0,'#a26234',6);
+      shape('M113 -15L134 -19Q129 6 148 24Q128 41 96 30Q119 16 113 -15Z',vertical(-19,55,'#455366','#879dad','#e3edf3'),ink,3);
+      shape('M96 30Q128 41 148 24L144 18Q128 31 104 26Z','#f4e3ba');
+      circle(123,0,5,gold,ink,2);
+    }else{at(-13,52);sword(angle,false,false);restore();}
+    circle(0,0,6,'#22262c','#a89576',1.4);
+  }
+  restore();
+  if(cut&&phase>.3&&phase<.78){
+    save();ctx.globalAlpha*=Math.sin((phase-.3)/.48*pi);
+    if(fist){
+      for(const i of [-1,0,1])line(x-28,y+i*6,x+9,y+i*8,'#ffdea2',2);
+    }else{
+      const trail=1.55*Math.sin(sweep*pi)+.2;
+      arcSlash(reverse?angle:angle-trail,reverse?angle+trail:angle,axe?168:126,axe||combo===3?'#ffe3aabf':'#d3efff9f');
+    }
+    restore();
   }
   if(p.parry>0)arcSlash(-1.32,.48,87,'#d7f0ffa8');
   if(p.heal)glow(0,-52,85,'#ffaf48a9');
@@ -147,9 +173,9 @@ function headMenu(mid){
     const x=317+i*323,lit=selected===i;
     box(x-147,206,294,324,lit?gold:'#635846');box(x-146,207,292,322,lit?'#23232a':'#0b111a');
     glow(x,360,150,lit?'#d58a3650':'#31465c40');
-    const was=head,bow=hero.bowAngle;head=i;hero.bowAngle=0;
+    const was=head;head=i;
     heroFigure({...hero,x,y:478,vx:0,vy:0,dir:1,walk:0,cut:0,dash:0,inv:0,scale:lit?1.72:1.5});
-    head=was;hero.bowAngle=bow;
+    head=was;
     label(name.toUpperCase(),x,506,touch.on?23:20,lit?ivory:gold,3);
   });
   label(touch.on?'Koppints arra, amelyiket kéred.':'A  /  D    Választás          ENTER    Indulás',mid,590,touch.on?24:17,'#eee1ce',1,'Arial');

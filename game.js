@@ -36,14 +36,18 @@ let shots=[];
 const roofs=[[2030,2450],[2570,2900],[3035,3790]];
 const onRoof=x=>roofs.find(([l,r])=>x>=l&&x<=r);
 let trainDist=0,clouds=[];
-let archer=false,arrows=[],fallen=[];
+let fallen=[];
+const weapons=[
+  {id:'sword',name:'KARD',hint:'Kiegyensúlyozott',power:28,cost:18,duration:.34,delay:.4,reach:142,push:17},
+  {id:'fist',name:'BOXER',hint:'Gyors, rövid ütések',power:17,cost:11,duration:.21,delay:.24,reach:82,push:8},
+  {id:'axe',name:'BALTA',hint:'Lassú, széles csapás',power:42,cost:27,duration:.51,delay:.62,reach:179,push:28}
+];
+let weapon=weapons[0];
+function selectWeapon(x){weapon=weapons[clamp(Math.floor((x-280)/240),0,2)];}
+const swingPhase=p=>clamp(1-p.cut/weapon.duration,0,1);
 // Looks only. Drawn by hos.js.
 const heads=['Kőfej','Hagymafej','Napfej'];
 let head=0;
-// The bow is a weapon for the middle distance, and from its far end it only scratches.
-const bowRange=440,bowClose=240;
-const bowForce=flown=>1-.45*clamp((flown-bowClose)/(bowRange-bowClose),0,1);
-let ledges=[];
 const gifts=[
  ['Vérhold','Minden elesett ellenfél után','15 életerőt nyersz.','leech'],
  ['Vasakarat','A támadásaid 20%-kal','erősebbek.','power'],
@@ -67,7 +71,7 @@ function saveRun() {
 function build(){
   const p=hero,has=gift=>p.blessings.includes(gift);
   p.max=100+(has('heart')?40:0);
-  p.power=(archer?22:28)*(has('power')?1.2:1);
+  p.power=weapon.power*(has('power')?1.2:1);
   p.medicine=48+(has('flask')?20:0);
   p.flasks=has('flask')?5:3;
 }
@@ -76,7 +80,7 @@ function state(s) {
   scene=s;elapsed=0;
   attackBuffer=jumpBuffer=dodgeBuffer=0;
 }
-function wipeFight(){clouds=[];shots=[];arrows=[];fallen=[];farewell=null;}
+function wipeFight(){clouds=[];shots=[];fallen=[];farewell=null;}
 function wipe(){
   camX=camY=red=shake=flash=freeze=0;
   combo=0;lastCut=-1;motes=[];trainDist=0;wipeFight();
@@ -85,7 +89,7 @@ function reset() {
   stage=kills=deaths=0;wipe();
   hero={x:438,y:plank,vx:0,vy:0,dir:1,walk:0,grounded:true,coyote:.1,hp:100,max:100,full:100,flasks:3,smoke:0,burn:0,flat:0,
     stamina:100,wait:0,inv:0,stun:0,dash:0,cut:0,recover:0,heal:0,potions:3,power:28,regen:33,cost:25,
-    bowAngle:0,land:0,parry:0,guardWait:0,perfect:0,pickup:0,paint:0,crit:0,slow:0,leech:0,pace:1,thorns:0,wings:false,airJump:false,phoenix:false,reborn:0,medicine:48,blessings:[],hit:new Set()};
+    land:0,parry:0,guardWait:0,perfect:0,pickup:0,paint:0,crit:0,slow:0,leech:0,pace:1,thorns:0,wings:false,airJump:false,phoenix:false,reborn:0,medicine:48,blessings:[],hit:new Set()};
   build();
   gates=[2030,3790,5900,8840,9840,12840,14940,16470,19170];
   spawn();
@@ -234,10 +238,12 @@ function hitEnemy(e,dir=hero.dir,critical=combo===3,force=1) {
   e.hp=Math.max(0,e.hp-p.power*force*(critical?1.6:1));e.blink=.14;
   const planted=e.kind==='beaver'&&e.ai!=='idle'||foes[e.kind]?.steady;
   if(!e.boss&&!planted&&(!e.heavy||e.ai==='idle')&&e.ai!=='flop')e.stun=.15;
-  if(!planted)e.x=clamp(e.x+dir*(e.boss?4:17),535,gates[stage]-28);
-  if(e.roof)e.x=clamp(e.x,e.roof[0]+34,e.roof[1]-34);
+  if(!planted)e.impulse=dir*weapon.push*(critical?1.45:1)*force*(e.boss?.23:1);
   burst(e.x,e.y-53*e.scale,'#ffc980',16);
-  shake=critical?7:4;freeze=critical?.078:.038;audio.fx(critical?'heavy':'hit');
+  const impact=weapon.id==='axe'?1.3:weapon.id==='fist'?.65:1;
+  shake=Math.max(shake,(critical?7:4)*impact*force);
+  freeze=Math.max(freeze,(critical?.078:.038)*impact*force);
+  audio.fx(weapon.id==='sword'?(critical?'heavy':'hit'):weapon.id+'Hit');
   if(!e.hp)defeat(e,dir);
 }
 function defeat(e,dir){
@@ -255,21 +261,6 @@ function defeat(e,dir){
   p.hp=Math.min(p.max,p.hp+p.leech);
 }
 // Pick the closest visible opponent once at release. Arrows never steer in flight.
-function shotAngle(p){
-  let distance=bowRange,angle=0;
-  for(const e of enemies){
-    if(!e.hp||foes[e.kind]?.hidden?.(e))continue;
-    const dx=(e.x-p.x)*p.dir;
-    if(dx<0||dx>distance||e.x<camX||e.x>camX+W||e.y-camY>H+30)continue;
-    const y=e.y-(foes[e.kind]?foes[e.kind].body[1]*.55:e.ai==='flop'?30:e.kind==='beaver'?48:66*e.scale);
-    const dy=y-(p.y-66);
-    if(Math.hypot(dx,dy)>bowRange)continue;
-    distance=dx;
-    const lead=dx+e.vx*p.dir*dx/980*(p.slow>0?1/3:1);
-    angle=Math.atan2(dy,Math.max(1,lead));
-  }
-  return angle;
-}
 function tickPlayer(dt) {
   const p=hero, movement=+(keys.has('KeyD')||keys.has('ArrowRight'))- +(keys.has('KeyA')||keys.has('ArrowLeft'));
   for(const k of ['wait','stun','inv','cut','dash','recover','coyote','land','parry','guardWait','perfect','pickup','paint','reborn','flat'])p[k]=Math.max(0,p[k]-dt);
@@ -286,23 +277,18 @@ function tickPlayer(dt) {
     if(Math.random()<dt*30)burst(p.x+rand(-16,16),p.y-rand(20,90),'#ff9a3a',1,60);
   }
   if(!p.wait&&!p.dash)p.stamina=Math.min(p.full,p.stamina+p.regen*dt);
-  // Both weapons go on while the attack is held down.
+  // All weapons go on while the attack is held down.
   const held=['Space','KeyJ','Fire'].some(k=>keys.has(k));
   if(!p.stun&&!p.dash&&!p.heal&&!p.parry) {
-    if((!p.cut||archer)&&movement)p.dir=movement;
-    if(archer&&!p.cut)p.bowAngle=shotAngle(p);
-    if(dodgeBuffer>0&&p.stamina>=p.cost&&p.grounded&&p.cut<.15) {
+    if(!p.cut&&movement)p.dir=movement;
+    if(dodgeBuffer>0&&p.stamina>=p.cost&&p.grounded&&p.cut<weapon.duration*.44) {
       if(movement)p.dir=movement;
       dodgeBuffer=0;p.dash=.32;p.inv=.37;p.cut=0;p.recover=.38;
       spend(p.cost);audio.fx('dash');
-    } else if(archer&&(attackBuffer>0||held)&&!p.recover&&p.stamina>=16){
-      const vx=Math.cos(p.bowAngle)*p.dir,vy=Math.sin(p.bowAngle);
-      arrows.push({x:p.x,y:p.y-66,vx:vx*980,vy:vy*980,flown:0,life:bowRange/980+.03});
-      p.cut=.22;p.recover=.43;attackBuffer=0;spend(16);audio.fx('bow');
-    } else if(!archer&&(attackBuffer>0||held)&&!p.recover&&p.stamina>=18){
+    } else if((attackBuffer>0||held)&&!p.recover&&p.stamina>=weapon.cost){
       combo=time-lastCut<.85?combo%3+1:1;
-      p.hit.clear();p.cut=.34;p.recover=combo===3?.56:.4;
-      lastCut=time;attackBuffer=0;spend(18);audio.fx('cut');
+      p.hit.clear();p.cut=weapon.duration;p.recover=weapon.delay*(combo===3?1.4:1);
+      lastCut=time;attackBuffer=0;spend(weapon.cost);audio.fx(weapon.id==='fist'?'jabWhoosh':'cut');
     }
     if(jumpBuffer>0&&!p.dash&&(p.coyote>0||p.airJump)){
       if(!p.coyote){p.airJump=false;burst(p.x,p.y-8,'#a9c4e8',16,120);}
@@ -311,8 +297,11 @@ function tickPlayer(dt) {
   }
   if(p.dash)p.vx=p.dir*570;
   else if(!p.stun){
-    p.vx=movement*(p.heal?45:p.parry?52:!archer&&p.cut&&p.grounded?80:338*p.pace);
-    if(!archer&&p.cut>.17&&p.cut<.28)p.vx+=p.dir*156;
+    p.vx=movement*(p.heal?45:p.parry?52:p.cut&&p.grounded?80:338*p.pace);
+    if(p.cut&&p.grounded){
+      const thrust=clamp((swingPhase(p)-.2)/.42,0,1);
+      p.vx+=p.dir*Math.sin(thrust*Math.PI)*(weapon.id==='fist'?310:175);
+    }
   }
   p.x+=p.vx*dt;
   const left=stage?gates[stage-1]+24:p.y>plank+4?edge:222;
@@ -341,29 +330,21 @@ function tickPlayer(dt) {
     p.x=p.lastSafe||2115;p.y=ground;p.vy=p.vx=p.dash=p.inv=0;
     damageHero({x:p.x+1},20);p.vx=0;
   }
-  if(!archer&&p.cut>.065&&p.cut<.26){
-    for(const e of enemies) {
+  const phase=swingPhase(p);
+  if(p.cut&&phase>=.48&&phase<.72){
+    const axe=weapon.id==='axe';
+    const targets=enemies.filter(e=>{
       const dx=(e.x-p.x)*p.dir;
-      if(e.hp>0&&!p.hit.has(e)&&dx>=-26&&dx<142+e.scale*13&&e.y-p.y<e.scale*110){
-        if(foes[e.kind]?.hidden?.(e))continue;
-        p.hit.add(e);hitEnemy(e);
-      }
+      return e.hp>0&&!p.hit.has(e)&&dx>=-26&&dx<weapon.reach+e.scale*13&&
+        e.y-p.y<e.scale*110&&p.y-e.y<126&&!foes[e.kind]?.hidden?.(e)&&!lands[stage]?.waiting?.(e);
+    }).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x));
+    for(const e of targets){
+      if(!axe&&p.hit.size)break;
+      const splash=p.hit.size>0;
+      p.hit.add(e);
+      hitEnemy(e,p.dir,combo===3&&!splash,splash?.32:1);
     }
   }
-  for(const a of arrows){
-    a.x+=a.vx*dt;a.y+=a.vy*dt;a.flown+=980*dt;a.life-=dt;
-    if(a.y>=ground){a.life=0;burst(a.x,a.y,'#dab986',4,64);continue;}
-    for(const e of enemies){
-      const low=e.ai==='flop';
-      const body=foes[e.kind]?.body;
-      if(body&&foes[e.kind].hidden?.(e))continue;
-      if(e.hp>0&&Math.abs(e.x-a.x)<(body?body[0]:low?63:e.kind==='jeep'?102:26*e.scale)&&
-        a.y>e.y-(body?body[1]:low?55:119*e.scale)&&a.y<e.y){
-        hitEnemy(e,Math.sign(a.vx),false,bowForce(a.flown));a.life=0;break;
-      }
-    }
-  }
-  arrows=arrows.filter(a=>a.life>0);
   attackBuffer-=dt;jumpBuffer-=dt;dodgeBuffer-=dt;
 }
 function tickVehicle(e,dt) {
@@ -512,7 +493,7 @@ function tickBboy(e,dt){
   }else if(e.ai==='idle'){
     e.dir=Math.sign(dx)||1;
     if(hero.x<e.roof[0]){
-      // Out of reach on the previous wagon. Wait by the radio, beyond arrow range.
+      // Out of reach on the previous wagon. Wait by the radio.
       if(e.x<e.roof[1]-71)setAi(e,'away',.6,'spin');else setAi(e,'rest',.4);
     }else if(dist>170)setAi(e,'spin',1.3,'spin');
     else{e.hit=false;e.range=205;setAi(e,'wind',e.high?.98:.68,'shake');}
@@ -624,6 +605,13 @@ function releaseGas(e,second){
 }
 const reachOf=e=>({heavy:125,granny:135,smoker:413})[e.kind]||102;
 function tickEnemy(e,dt) {
+  if(lands[stage]?.waiting?.(e))return;
+  if(e.impulse){
+    const shift=e.impulse*(1-Math.exp(-22*dt));
+    e.impulse-=shift;
+    if(Math.abs(e.impulse)<.1)e.impulse=0;
+    e.x=clamp(e.x+shift,e.roof?e.roof[0]+34:535,e.roof?e.roof[1]-34:gates[stage]-28);
+  }
   const dx=hero.x-e.x, dist=Math.abs(dx), angry=e.boss&&e.hp<e.max*.5;
   const own=foes[e.kind];
   // These bosses wait for the others to fall, unless the hero hits them first.
@@ -719,7 +707,7 @@ function drive(dt){
   lands[stage].tick(dt);
   if(scene!=='play')return;
   enemies=enemies.filter(e=>e.hp>0);
-  if(!cleared&&!enemies.length){cleared=true;audio.fx('gate');}
+  if(!cleared&&!enemies.length&&!lands[stage].nextWave?.()){cleared=true;audio.fx('gate');}
   if(cleared&&lands[stage].parked&&(gateTime+=dt)>2)offerGifts();
 }
 function tick(dt){
@@ -790,8 +778,9 @@ function action(k) {
   if(k==='KeyM'){audio.toggle();return;}
   if(k==='KeyF'){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{});return;}
   const ok=k==='Enter'||k==='Space'||k==='Click';
-  if(['title','dead','won'].includes(scene)&&['KeyA','KeyD','ArrowLeft','ArrowRight','Digit1','Digit2'].includes(k)){
-    archer=['KeyD','ArrowRight','Digit2'].includes(k);return;
+  if(['title','dead','won'].includes(scene)&&['KeyA','KeyD','ArrowLeft','ArrowRight','Digit1','Digit2','Digit3'].includes(k)){
+    const step=k==='KeyD'||k==='ArrowRight'?1:2;
+    weapon=weapons[k.startsWith('Digit')?+k.at(-1)-1:(weapons.indexOf(weapon)+step)%3];return;
   }
   if(scene==='logo'&&ok){audio.start();state('title');return;}
   if(scene==='title'&&ok){selected=head;state('heads');return;}
@@ -819,7 +808,7 @@ function action(k) {
   if(k==='Escape'){state('pause');return;}
   if(lands[stage]?.drive){lands[stage].press(k);return;}
   if(k==='KeyW'||k==='ArrowUp')jumpBuffer=.14;
-  if(k==='KeyQ'&&!archer&&!hero.guardWait&&!hero.cut&&!hero.heal&&!hero.dash&&!hero.stun){
+  if(k==='KeyQ'&&!hero.guardWait&&!hero.cut&&!hero.heal&&!hero.dash&&!hero.stun){
     hero.parry=.19;hero.guardWait=.65;hero.recover=.34;
   }
   if(k==='Space'||k==='KeyJ'||k==='Click')attackBuffer=.18;
@@ -857,8 +846,8 @@ window.addEventListener('pointerup',()=>keys.delete('Fire'));
 canvas.addEventListener('pointerdown',e=>{
   if(finger(e))return;
   const m=cursor(e);
-  if(['title','dead','won'].includes(scene)&&m.y>=589&&m.y<=647&&Math.abs(m.x-640)<200){
-    archer=m.x>=640;return;
+  if(['title','dead','won'].includes(scene)&&m.y>=589&&m.y<=647&&Math.abs(m.x-640)<360){
+    selectWeapon(m.x);return;
   }
   if(scene==='play'&&e.button===0)keys.add('Fire');
   if(scene==='heads'){const i=hovered(e);if(i!=null)wear(i);return;}

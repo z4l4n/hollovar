@@ -255,19 +255,19 @@ function rustyLid(turn){
   for(const [x,y,r] of [[-20,-9,6],[14,20,7],[21,-13,4],[-8,23,4]])circle(x,y,r,'#b8652f');
   line(-9,0,9,0,ink,8);line(-9,0,9,0,'#8f9a9c',4);
 }
-const lidTime=8,lidAt=[.85,.35];
+const lidTime=7,lidAt=[.85,.35];
 const calm=['knife','knife','nade','taunt'],mad=['flurry','nade','knife','flurry','nade','taunt'];
 function strike(e,what){
   e.blows=(e.blows||0)+1;e.move=what;e.left=what==='flurry'?3:1;
   if(what==='taunt'){say(e,'Fuckoff ciga!');setAi(e,'taunt',1.5,'bark');return;}
   e.hit=false;e.range=what==='stab'?135:0;setAi(e,'wind',{stab:.56,nade:.78,lid:.85}[what]||.6,['stab','lid'].includes(what)?'warn':'pocket');
 }
-foes.chuvee={name:'CHUVEE',boss:true,hp:1500,scale:1.15,body:[40,148],sight:660,waits:true,steady:true,still:true,tune:'junk',fallTime:3,
+foes.chuvee={name:'CHUVEE',boss:true,hp:1350,scale:1.15,body:[40,148],sight:660,waits:true,steady:true,still:true,tune:'junk',fallTime:3,
   // Behind the lid only his back can be hurt.
   blocks(e,dir){
     if(!e.lid||dir===e.dir)return false;
-    if(!archer)hero.stamina=Math.max(0,hero.stamina-6);
-    burst(e.x+e.dir*44,ground-84,'#ffc27a',10,170);audio.fx('block');
+    hero.stamina=Math.max(0,hero.stamina-6);
+    burst(e.x+e.dir*44,ground-84,'#ffc27a',10,170);audio.fx('lidHit');
     return true;
   },
   tick(e,dt){

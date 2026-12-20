@@ -351,7 +351,7 @@ function hud() {
   if(!touch.on){
     // The controls stay along the bottom edge all the time.
     box(0,H-44,W,44,vertical(H-44,44,'transparent','#03060cd8'));
-    label(land?.controls||'A D   Futás     ↑   Ugrás     '+(archer?'SPACE   Lövés':'SPACE   Vágás     Q   Hárítás')+'     SHIFT   Kitérés     E   Gyógyítás     S   Leugrás',640,H-12,16,'#e6dcc4',1,'Arial');
+    label(land?.controls||'A D   Futás     ↑   Ugrás     '+'SPACE   Támadás     Q   Hárítás'+'     SHIFT   Kitérés     E   Gyógyítás     S   Leugrás',640,H-12,16,'#e6dcc4',1,'Arial');
   }
   if(land?.drive)land.hud();
   else if(stage===0&&p.x<665&&touch.on){
@@ -386,17 +386,18 @@ function hud() {
   restore();
 }
 function roleChoice(){
-  const size=touch.on?25:16,[left,right]=touch.on?[515,765]:[538,742];
-  label(touch.on?'KARDOS':'1   KARDOS',left,619,size,archer?'#8a949e':gold,2,'Arial');
-  label(touch.on?'ÍJÁSZ':'2   ÍJÁSZ',right,619,size,archer?gold:'#8a949e',2,'Arial');
-  jewel(640,617,4);
-  const x=archer?right:left,w=touch.on?62:47;
-  line(x-w,638,x+w,638,gold);
+  weapons.forEach((w,i)=>{
+    const x=400+240*i,lit=weapon===w;
+    box(x-113,592,226,62,lit?'#392b19e8':'#0a1019df');
+    line(x-113,652,x+113,652,lit?gold:'#555660',lit?3:1);
+    label((touch.on?'':(i+1)+'   ')+w.name,x,611,touch.on?24:19,lit?gold:ivory,2,'Arial');
+    label(w.hint,x,636,touch.on?18:15,lit?ivory:'#bac4d0',0,'Arial');
+  });
 }
 // The buttons carry their names during a pause, so only the gestures need words.
 function touchHelp(mid){
   const rows=[['Bal hüvelykujj oldalra','Futás'],['Bal hüvelykujj lefelé','Leugrás a pallóról'],['Ugrás nyomva tartva','Magasabb ugrás'],
-    archer?['Lövés nyomva tartva','Folyamatos lövés']:['Három gyors vágás','Erősebb harmadik csapás']];
+    ['Három gyors támadás','Erősebb harmadik csapás']];
   if(lands[stage]?.touchHelp)rows.splice(0,rows.length,...lands[stage].touchHelp);
   rows.forEach(([move,act],i)=>{label(move,620,265+i*52,24,gold,0,'Georgia','right');label(act,660,265+i*52,24,ivory,0,'Georgia','left');});
   label('KOPPINTS A FOLYTATÁSHOZ',mid,540,25,gold,3,'Arial');
@@ -441,8 +442,7 @@ function menu() {
     if(touch.on){touchHelp(mid);return;}
     const rows=[['A  /  D','Futás'],['↑  /  W','Ugrás'],['Space  /  J  /  Bal kattintás','Támadás'],['Shift  /  Jobb kattintás','Kitérés'],['E','Gyógyital'],['M',audio.muted?'Hang be':'Hang ki'],['F','Teljes képernyő']];
     rows.splice(3,0,['S  /  ↓','Leugrás a felső pallóról']);
-    if(archer)rows[2][1]='Lövés előre (nyomva tartható)';
-    else rows.splice(3,0,['Q','Hárítás']);
+    rows.splice(3,0,['Q','Hárítás']);
     if(lands[stage]?.drive)rows.splice(0,rows.length-2,...lands[stage].help);
     rows.forEach(([key,act],i)=>{label(key,606,244+i*36,20,gold,0,'Georgia','right');label(act,674,244+i*36,20,ivory,0,'Georgia','left');});
     label('ESC    VISSZA',mid,601,17,gold,3,'Arial');
@@ -530,7 +530,7 @@ function draw(){
   figure(hero);
   // Whoever is striking right now is drawn over the hero, so the weapon stays visible.
   for(const e of enemies)if(e.x<camX+W+170&&e.ai==='swing')figure(e);
-  missileLayer();
+
   for(const cloud of clouds)smokeCloud(cloud);
   for(const s of shots)s.draw(s);
   land?.front?.();
@@ -588,30 +588,6 @@ const stride=[
  [24,-1,22,-25],[7,0,17,-23],[-14,-1,2,-23],[-35,-7,-13,-27],
  [-44,-22,-17,-30],[-30,-33,-2,-29],[-7,-26,20,-38],[21,-16,27,-37]
 ];
-function bow(p,run){
-  at(run?-19:0,run?-54:-66);
-  ctx.rotate(run?2.36:scene==='play'||scene==='pause'?p.bowAngle:.51);
-  const a=run?19:37,b=run?a-12:p.cut>0?16:-9;
-  line(0,-9,a,0,'#192535',11);line(0,-11,a,-3,'#626974',1.4);
-  line(-7,-8,-21,6,ink,11);line(-21,6,b,0,'#263141',9);
-  at(a,0);
-  shape('M-18 -49C-13 -33 10 -30 0 0C10 30 -13 33 -18 49',null,'#26171a',6);
-  shape('M-18 -49C-13 -33 10 -30 0 0C10 30 -13 33 -18 49',null,'#d3a25e',2.4);
-  line(-18,-48,b-a,0,'#c7c9bd');line(-18,48,b-a,0,'#c7c9bd');
-  circle(0,0,6,'#211d1b',gold);
-  if(!run&&!p.cut){
-    line(b-a,0,22,0,'#e1d3ac',2);
-    shape('M29 0L19 -4V4Z','#a6b6c3');
-  }
-  restore();restore();
-}
-function missileLayer(){
-  for(const a of arrows){
-    at(a.x,a.y);ctx.rotate(Math.atan2(a.vy,a.vx));
-    line(-70,0,1,0,'#dbbc82',2.2);line(-102,0,-13,0,'#f9d09e77',1.5);
-    shape('M5 0L-8 -5V5ZM-56 0L-66 -5H-76L-71 0L-76 5H-66Z','#f0f3db');restore();
-  }
-}
 function smokeCloud(m){
   at(m.x,m.y,Math.sign(m.vx),1);
   ctx.globalAlpha=clamp(2.5-m.age,0,1);
