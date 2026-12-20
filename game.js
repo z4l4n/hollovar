@@ -720,7 +720,7 @@ function drive(dt){
   if(scene!=='play')return;
   enemies=enemies.filter(e=>e.hp>0);
   if(!cleared&&!enemies.length){cleared=true;audio.fx('gate');}
-  if(cleared&&(gateTime+=dt)>3)offerGifts();
+  if(cleared&&lands[stage].parked&&(gateTime+=dt)>2)offerGifts();
 }
 function tick(dt){
   // Keep the hero, input buffer and camera on the real clock.

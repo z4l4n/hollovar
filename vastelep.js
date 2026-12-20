@@ -11,7 +11,7 @@ function hurtAlly(amount){
   ally.hp=Math.max(0,ally.hp-amount);audio.fx('hit');burst(ally.x,ground-62,'#9dffbf',14,170);
   if(!ally.hp){ally.vx=ally.drag=ally.puff=0;setAi(ally,'down',1);hemp={x:clamp(ally.x,begin()+90,gates[stage]-150),age:0};}
 }
-const growTime=2.4,smokeTime=1.9;
+const growTime=.9,smokeTime=.6;
 const ripe=()=>hemp&&hemp.age>=growTime&&Math.abs(hero.x-hemp.x)<52&&hero.grounded&&hero.y===ground;
 // Rolling and smoking takes both hands and some peace.
 function smokeHemp(dt){

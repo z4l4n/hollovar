@@ -1,5 +1,5 @@
 // Stage 5: Crow Town, seen from above. An old farmer lends the hero his yellow Hummer, the radio raps,
-// and the town is clear once every crow has been run over.
+// and once every crow has been run over, the car has to be parked in front of the school.
 (()=>{
 const land=4,size=[1860,1300],road='#23262c',topSpeed=470;
 // Everything that stops a car: x, y, width, height, how tall it is, its colour and what its roof says.
@@ -10,7 +10,10 @@ const houses=[
 ].map(([x,y,w,h,tall,c,name])=>({x,y,w,h,tall,c,name}));
 const trees=[[533,470],[1320,1225]].map(([x,y])=>({x:x-13,y:y-13,w:26,h:26,tree:true,tall:.2}));
 const fence=[[-200,-200,size[0]+400,200],[-200,size[1],size[0]+400,200],[-200,0,200,size[1]],[size[0],0,200,size[1]]].map(([x,y,w,h])=>({x,y,w,h}));
-const solids=[...houses,...trees,...fence];
+// The car park of the school: three bays along its wall. A teacher took the first one, the middle one is for the hero.
+const lot={x:618,y:798,w:190,h:276},bay={x:704,y:936},parkTime=.5;
+const parked=[[848,'#8c2f38']].map(([y,c])=>({x:644,y:y-29,w:120,h:58,c}));
+const solids=[...houses,...trees,...fence,...parked];
 // Two blocks of town in the west, with pavement around them. Between them runs the road.
 const townEdge=830,street=665,track=1320;
 const blocks=[[190,380],[760,350]].map(([y,h])=>({x:190,y,w:460,h}));
@@ -22,27 +25,28 @@ const barn=houses.at(-1),inYard=(x,y)=>x>barn.x-45&&x<barn.x+barn.w+45&&y>barn.y
 const bottles=[[930,street],[track,1090]],nitroTime=2.4,nitroBack=12;
 const junk=[[700,240,'bin'],[760,500,'cone'],[730,530,'cone'],[420,470,'bin'],[610,440,'box'],[150,540,'hydrant'],[690,790,'hydrant'],[420,1090,'bench'],[540,1090,'bench'],[130,820,'bin'],[770,1180,'box'],[740,1210,'box'],
   [1060,180,'scarecrow'],[1600,480,'scarecrow'],[1060,1010,'scarecrow'],[1600,1010,'scarecrow'],[1450,570,'bale'],[1500,585,'bale'],[1270,300,'bale'],[1370,860,'bale'],[1120,760,'bale'],[1720,400,'bale']];
-// Plain crows run away, the fierce ones dive at the car.
-const flock=[[740,300],[560,1200],[95,950],[950,200],[1150,420],[1430,170],[1740,470],[950,900],[1150,1130],[1480,1000],[1720,1150]];
-const angry=[[1320,110],[1770,665],[1560,860]];
+// Plain crows feed in tight flocks and seldom run away, the fierce ones dive at the car.
+const flock=[[740,300],[560,1200],[1000,200],[1150,430],[1430,150],[1740,480],[980,930],[1150,1120],[1500,1010],[1710,1150]]
+  .flatMap(([x,y])=>[[0,0],[54,20],[-32,48],[16,-52]].map(([a,b])=>[x+a,y+b]));
+const angry=[[1320,110],[1770,665],[1560,860],[1010,560]];
 let car,marks,stains,props,floats,corn,nitros,bar=0;
 // The farmer tells his story once in a run, not after every death.
 let told=null;
 
 lands[land]={
-  drive:true,rain:false,tune:'gazda',size,solids,get car(){return car;},get quiet(){return car.intro>0;},
+  drive:true,rain:false,tune:'gazda',size,solids,get car(){return car;},get quiet(){return car.intro>0;},get parked(){return car.parked>=parkTime;},bay,
   controls:'A D   Kormány     ↑   Gáz     ↓   Fék, tolatás     SHIFT   Kézifék     SPACE   Duda     E   Szerelés',
   help:[['A  /  D','Kormány'],['↑  /  W','Gáz'],['↓  /  S','Fék és tolatás'],['Shift','Kézifék, csúszáshoz'],['Space','Duda: megdermednek tőle a varjak'],['E','Szerelés gyógyitalból']],
   touchHelp:[['Bal hüvelykujj oldalra','Kormány'],['Bal hüvelykujj lefelé','Fék és tolatás'],['Duda','Megdermednek a varjak'],['Kézifék nyomva tartva','Csúszás'],['Ital','Szerelés']],
   enter(){
-    car={a:0,vx:0,vy:0,steer:0,speed:0,slide:0,honk:-9,bump:0,chain:0,last:-9,beat:0,born:time,count:flock.length+angry.length,nitro:0,cx:640,cy:street,intro:told===hero?0:introTime};
+    car={a:0,vx:0,vy:0,steer:0,speed:0,slide:0,honk:-9,bump:0,chain:0,last:-9,beat:0,born:time,count:flock.length+angry.length,nitro:0,parked:0,clean:0,cx:640,cy:street,intro:told===hero?0:introTime};
     told=hero;
     marks=[];stains=[];floats=[];props=junk.map(([x,y,kind])=>({x,y,kind}));joint=null;
     nitros=bottles.map(([x,y])=>({x,y,wait:0}));
     corn=[];for(const f of fields)for(let y=f.y+18;y<f.y+f.h;y+=32)for(let x=f.x+14;x<f.x+f.w-8;x+=34)if(!inYard(x,y))corn.push({x:x+rand(0,11),y:y+rand(0,9),kind:corn.length%cornKinds});
     Object.assign(hero,{x:320,y:street,vx:0,vy:0,dash:0,cut:0,heal:0,parry:0,slow:0,burn:0,flat:0,stun:0});
     camera(1);
-    return [...flock,...angry].map(([x,y],i)=>Object.assign(enemy(x,'varju'),{y,fierce:i>=flock.length,turnTo:rand(-Math.PI,Math.PI),z:0,timer:rand(.5,3)}));
+    return [...flock,...angry].map(([x,y],i)=>Object.assign(enemy(x,'varju'),{y,fierce:i>=flock.length,turnTo:rand(-Math.PI,Math.PI),z:0,timer:rand(.5,3)})).map(e=>(pushOut(e,16),e));
   },
   tick,press,draw(){if(car.intro>0)story();else town();},hud:dashboard
 };
@@ -94,7 +98,7 @@ function steerCar(dt){
   if(hand)fwd*=Math.exp(-1.1*dt);
   if(car.nitro>0)fwd=Math.min(fwd,top);
   // Feathers on the road are as good as ice.
-  car.feathers=stains.some(p=>Math.hypot(p.x-hero.x,p.y-hero.y)<58);
+  car.feathers=stains.slice(-14).some(p=>Math.hypot(p.x-hero.x,p.y-hero.y)<58);
   side*=Math.exp(-(hand?1.5:car.feathers?2.2:6.5)*dt);
   car.steer=mix(car.steer,turn,1-Math.exp(-12*dt));
   car.a+=car.steer*2.75*clamp(Math.abs(fwd)/150,0,1)*Math.sign(fwd)*(hand?1.45:1)*(1-.22*Math.min(1,Math.abs(fwd)/top))*dt;
@@ -162,9 +166,10 @@ function tickCrow(e,dt){
     return;
   }else if(e.ai==='frozen'||e.ai==='rest'){if(e.timer<=0){e.ai='idle';e.timer=rand(.6,1.6);}}
   else if(e.fierce&&dist<(few?560:420)){e.ai='wind';e.wind=e.timer=few?.6:.8;audio.fx('warn');}
-  else if(!e.fierce&&dist<235&&speed>105){
-    // Off to one side of the road, whichever is nearer.
-    e.ai='flee';e.timer=rand(.75,1.1);e.pace=rand(165,225);e.turnTo=car.a+(right>0?1:-1)*rand(.5,1.15);if(Math.random()<.5)audio.fx('caw');
+  else if(!e.fierce&&dist<165&&speed>105){
+    // Most of them only stare at the headlights. The rest hop off to the nearer side of the road.
+    if(Math.random()<.65){e.ai='rest';e.timer=rand(.9,1.5);return;}
+    e.ai='flee';e.timer=rand(.35,.55);e.pace=rand(95,135);e.turnTo=car.a+(right>0?1:-1)*rand(.5,1.15);if(Math.random()<.5)audio.fx('caw');
   }else if(few&&dist>700)e.ai='hunt';
   else if(e.timer<=0){e.turnTo=rand(-Math.PI,Math.PI);e.timer=rand(1,3);e.stroll=.5;}
   else if(e.stroll>0){e.stroll-=dt;go(e.turnTo,46);}
@@ -179,7 +184,8 @@ function tick(dt){
   }
   for(const k of ['inv','reborn','pickup','perfect','wait'])hero[k]=Math.max(0,hero[k]-dt);
   if(!hero.wait)hero.stamina=Math.min(hero.full,hero.stamina+hero.regen*dt);
-  steerCar(dt);
+  if(lands[land].parked)car.vx=car.vy=car.speed=car.slide=car.nitro=0;else steerCar(dt);
+  if(cleared)park(dt);
   for(const e of enemies){if(e.hp>0)tickCrow(e,dt);if(scene!=='play')return;}
   for(const n of nitros){
     n.wait=Math.max(0,n.wait-dt);const [x,y]=seen(n);
@@ -196,6 +202,17 @@ function tick(dt){
   floats=floats.filter(f=>f.age<1.2);
   hero.vx=hero.vy=0;hero.dir=1;
   camera(1-Math.exp(-5*dt));
+}
+// Standing still in the free bay is enough, nose in or tail in.
+function park(dt){
+  car.clean+=dt;
+  if(lands[land].parked)return;
+  const inside=Math.abs(hero.x-bay.x)<46&&Math.abs(hero.y-bay.y)<32&&Math.abs(Math.sin(car.a))<.42;
+  // The kerb must not throw the car out again, so it rolls to a stop by itself in there.
+  if(inside&&!held('KeyW','ArrowUp','KeyS','ArrowDown')){const k=Math.exp(-7*dt);car.vx*=k;car.vy*=k;}
+  const inBay=inside&&Math.hypot(car.vx,car.vy)<45;
+  car.parked=inBay?car.parked+dt:0;
+  if(lands[land].parked){audio.fx('keys');audio.fx('gate');burst(hero.x,hero.y,'#ffd23f',40,260);}
 }
 const halfW=640/.86,halfH=360/.86;
 function camera(k){
@@ -219,7 +236,7 @@ function streets(){
   box(-900,-900,size[0]+1800,size[1]+1800,'#0c1512');box(0,0,...size,road);
   for(let i=0;i<60;i++)circle(randomAt(i)*townEdge,randomAt(i+500)*size[1],3+randomAt(i+90)*13,i%3?'#1d2026':'#2a2e35');
   for(const y of [95,street,1205])for(let x=215;x<620;x+=74)box(x,y-2.5,38,5,'#c9b465a0');
-  for(const x of [95,740])for(const [from,to] of [[215,550],[785,1090]])for(let y=from;y<to;y+=74)box(x-2.5,y,5,38,'#c9b465a0');
+  for(const x of [95,740])for(const [from,to] of [[215,550],[785,1090]])for(let y=from;y<to;y+=74)if(x<lot.x||y<lot.y-40)box(x-2.5,y,5,38,'#c9b465a0');
   for(const b of blocks){
     for(let i=0;i<7;i++){if(b.x>500)box(b.x-180+i*25,b.y+b.h-56,14,44,'#d7d7cf70');if(b.y>500)box(b.x+b.w-56,b.y-180+i*25,44,14,'#d7d7cf70');}
     box(b.x-5,b.y-5,b.w+10,b.h+10,'#0f1114');box(b.x,b.y,b.w,b.h,'#565b60');box(b.x+5,b.y+5,b.w-10,b.h-10,'#474c51');
@@ -228,6 +245,7 @@ function streets(){
     box(b.x+34,b.y+34,b.w-68,b.h-68,'#34383d');
   }
   grass(440,414,166,120);
+  carPark();
   // Out of town: grass verges, two dirt tracks with ruts, and the ploughed earth under the corn.
   grass(townEdge,0,size[0]-townEdge,size[1]);
   box(townEdge,street-85,size[0]-townEdge,170,'#4a3826');box(track-44,0,88,size[1],'#4a3826');
@@ -242,6 +260,23 @@ function streets(){
   line(size[0]-12,10,size[0]-12,size[1]-10,'#7a5a38',5);for(let y=20;y<size[1];y+=70)box(size[0]-20,y-5,16,10,'#9a7448');
   // Wet asphalt.
   for(const [x,y,w] of [[300,690,90],[700,120,60],[730,960,70],[420,1230,80]])oval(x,y,w,w*.35,.3,'#5d7f9c2e');
+}
+function carPark(){
+  box(lot.x-4,lot.y-4,lot.w+4,lot.h+8,'#0f1114');box(lot.x,lot.y,lot.w,lot.h,'#33373d');
+  box(lot.x,lot.y,9,lot.h,'#d9b13b');for(let y=lot.y;y<lot.y+lot.h;y+=24)box(lot.x,y,9,12,ink);
+  for(let i=0;i<4;i++)box(lot.x+9,lot.y+4+i*88,158,5,'#e9e6da');
+  const free=cleared&&!lands[land].parked;
+  if(free){const k=.5+.5*sin(time*5);box(lot.x+9,bay.y-41,158,82,'rgba(57,225,140,'+(.16+.22*k)+')');glow(bay.x,bay.y,150,'#39e18c60');}
+  at(bay.x+22,bay.y);ctx.rotate(-pi/2);label('P',0,3,52,free?'#b6ffd0':'#e9e6da90',0,'"Arial Black",Arial');restore();
+}
+// A small car of a teacher, seen from above.
+function teacherCar(b){
+  at(b.x+b.w/2,b.y+b.h/2);box(-58,-25,118,56,'#00000070');
+  for(const x of [-36,36])for(const i of [-1,1])box(x-11,i*25-5,22,10,ink);
+  shape('M-50 -26H44Q60 -22 60 0Q60 22 44 26H-50Q-60 20 -60 0Q-60 -20 -50 -26Z',b.c,ink,2.6);
+  shape('M-36 -20H24V20H-36Z',lighter(b.c,.8),ink,1.6);shape('M14 -20L28 -17V17L14 20Z','#16283a',ink,1.6);shape('M-38 -19L-46 -16V16L-38 19Z','#16283a',ink,1.6);
+  for(const i of [-1,1]){circle(55,i*16,3.6,'#cfc9ae',ink,1);box(-59,i*17-4,4,8,'#8f2620');}
+  restore();
 }
 // Hundreds of plants are in the picture at once, so each kind is painted only once.
 const cornKinds=6,leaves=[];
@@ -380,6 +415,7 @@ function town(){
   for(const p of corn)if(!p.flat&&near(p,30))cornPlant(p);
   for(const p of props)if(near(p))junkItem(p);
   for(const n of nitros)nitroBottle(n);
+  for(const b of parked)if(near(b))teacherCar(b);
   for(const e of enemies)if(!e.z&&near(e))topCrow(e);
   beams();
   if(time-car.honk<.5){const k=(time-car.honk)*2;ctx.globalAlpha=1-k;for(let i=0;i<3;i++)circle(hero.x,hero.y,330*Math.max(0,k-i*.12),null,'#ffe08a',5);ctx.globalAlpha=1;}
@@ -408,15 +444,22 @@ function dashboard(){
   restore();
   if(!touch.on)label(Math.round(Math.abs(car.speed)*.28)+' km/h',1230,648,27,ivory,1,'"Arial Black",Arial','right');
   // Arrows on the edge of the screen lead to the nearest crows.
-  const shown=enemies.map(e=>({e,x:(e.x-car.cx)*car.zoom,y:(e.y-car.cy)*car.zoom})).sort((p,q)=>Math.hypot(p.x,p.y)-Math.hypot(q.x,q.y)).slice(0,4);
+  const shown=(cleared?lands[land].parked?[]:[{...bay,home:true}]:enemies).map(e=>({e,x:(e.x-car.cx)*car.zoom,y:(e.y-car.cy)*car.zoom})).sort((p,q)=>Math.hypot(p.x,p.y)-Math.hypot(q.x,q.y)).slice(0,4);
   for(const {e,x,y} of shown){
     if(Math.abs(x)<600&&Math.abs(y)<330)continue;
     const k=Math.min(560/Math.abs(x||1),262/Math.abs(y||1));
-    at(640+x*k,372+y*k,1+.12*sin(time*7));ctx.rotate(Math.atan2(y,x));shape('M-15 -15L17 0L-15 15L-7 0Z',e.fierce?'#ff5a32':gold,ink,3);restore();
+    at(640+x*k,372+y*k,1+.12*sin(time*7));ctx.rotate(Math.atan2(y,x));shape('M-15 -15L17 0L-15 15L-7 0Z',e.home?'#39e18c':e.fierce?'#ff5a32':gold,ink,3);restore();
   }
   if(cleared){
-    save();ctx.globalAlpha=clamp(gateTime*3,0,1);box(0,250,W,150,vertical(250,150,'transparent','#02050bdd','transparent'));
-    inked('TISZTA A KUKORICÁS',640,312,62,['#fff6d8','#ffd23f','#e2602f'],'#1a0a04');label('Irány az iskola!',640,366,25,ivory,2);restore();
+    const done=lands[land].parked,seenFor=done?gateTime:car.clean;
+    if(done||seenFor<2.6){
+      save();ctx.globalAlpha=clamp(Math.min(seenFor*3,done?1:(2.6-seenFor)*3),0,1);box(0,130,W,150,vertical(130,150,'transparent','#02050bdd','transparent'));
+      inked(done?'LEPARKOLVA':'TISZTA A KUKORICÁS',640,192,62,['#fff6d8','#ffd23f','#e2602f'],'#1a0a04');label(done?'Kezdődik a tanítás!':'Irány az iskola!',640,246,25,ivory,2);restore();
+    }
+    if(!done){
+      label('Állj be az iskola parkolójába, a zölden villogó helyre!',640,600,touch.on?25:22,'#b6ffd0',1);
+      if(car.parked){box(560,622,160,10,'#07120bd0');box(562,624,156*clamp(car.parked/parkTime,0,1),6,'#39e18c');}
+    }
   }else if(time-car.born<6)label('Üsd el a varjakat a kukoricásban! A vörös szemű visszatámad, a kék palack nitro.',640,600,touch.on?25:22,ivory,1);
 }
 
