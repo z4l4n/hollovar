@@ -92,7 +92,7 @@ foes.bj={name:'BROWN JIPO',boss:true,hp:310,body:[29,132],sight:500,still:true,t
       face(e);ram(e,60);
       const chain=e.n%2===1;
       if(dist>(chain?205:94)){roam(e,e.dir*(e.high?455:350),dt);e.walk+=dt*(e.high?21:16);return;}
-      e.n++;e.chain=chain;e.left=chain?(e.high?3:2):(e.high?5:3);
+      e.n++;e.chain=chain;e.left=chain?2:(e.high?5:3);
       if(e.n%4===1)say(e,'Megütlek!',1.2);
       blow(e,(chain?.72:.46)*quick,'warn');
     }else if(e.ai==='wind'){
@@ -102,9 +102,9 @@ foes.bj={name:'BROWN JIPO',boss:true,hp:310,body:[29,132],sight:500,still:true,t
     }else if(e.ai==='swing'){
       if(!e.chain&&dist>58)roam(e,e.dir*200,dt);
       // The chain lashes far, but there is a moment before it is stretched out.
-      if(!e.hit&&(e.chain?u(e)>.2&&inReach(e,236,96):inReach(e,98,100))){e.hit=true;damageHero(e,e.chain?21:15);}
+      if(!e.hit&&(e.chain?u(e)>.2&&inReach(e,236,96):inReach(e,98,100))){e.hit=true;damageHero(e,e.chain?17:15);}
       if(e.ai!=='swing'||e.timer>0)return;
-      if(--e.left>0)blow(e,(e.chain?.46:.2)*quick);else setAi(e,'rest',e.high?.62:1.1);
+      if(--e.left>0)blow(e,e.chain?.62*(e.high?.8:1):.2*quick);else setAi(e,'rest',e.high?.62:1.1);
     }
   },
   head:e=>e.active?[e.dir*6,-136]:[e.dir*50,-62],

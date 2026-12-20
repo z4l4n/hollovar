@@ -1,8 +1,158 @@
-// The hero: street clothes of today, and one of three far too large heads from some older age.
+// The hero: street clothes of today with one of three far too large heads, or one of five whole looks.
 // Everything looks right, figure() in art.js mirrors.
 const coat=['#2b3443','#181e2a','#0c1018'],cargo='#39414a',cargoDark='#23292f',hoodie='#7c1d29';
+// The five looks after the three heads: drawing only, the joints and the weapon stay where they are.
+const OTTER=3,BONES=4,HOOD=5,PUFF=6,TRAMP=7;
+const fur=['#8a5a32','#6b4428','#4a2d18'],bone='#ece6d0',puffPink=['#ffd3e6','#f6a9cb','#d97aa8'],skin='#e8b48c';
+// Arm and hand colours of each look: [arm, running arm, hand].
+function armColors(){
+  return {[OTTER]:[fur[1],fur[2],'#4a2d18'],[BONES]:[bone,'#d8d0b4','#d8d0b4'],[HOOD]:['#131d29','#101722','#0b111c'],
+    [PUFF]:[puffPink[1],puffPink[2],puffPink[1]],[TRAMP]:[skin,'#d9a27a','#e2a982']}[head]||[coat[0],'#141a25','#22262c'];
+}
+function lookTrouser(hip,knee,foot,front){
+  save();ctx.lineCap=ctx.lineJoin='round';
+  if(head===OTTER){
+    for(const [grow,col] of [[5,ink],[0,front?fur[0]:fur[1]]]){line(...hip,...knee,col,16+grow);line(...knee,...foot,col,12.5+grow);}
+    line(mix(hip[0],knee[0],.3)+3,mix(hip[1],knee[1],.3),knee[0]+3,knee[1],'#a87648',2);
+  }else if(head===BONES){
+    for(const [grow,col] of [[4,ink],[0,front?bone:'#bdb59e']]){line(...hip,...knee,col,5.5+grow);line(...knee,...foot,col,4.5+grow);}
+    circle(...knee,4.6,front?bone:'#bdb59e',ink,1.6);circle(...hip,5.5,'#bdb59e',ink,1.4);
+  }else if(head===HOOD){
+    line(...hip,...knee,ink,16);line(...knee,...foot,ink,12);
+    line(knee[0]+5,knee[1]+3,foot[0]+5,foot[1]-2,'#637180',1.1);
+  }else if(head===PUFF){
+    for(const [grow,col] of [[5,ink],[0,front?puffPink[1]:puffPink[2]]]){line(...hip,...knee,col,15+grow);line(...knee,...foot,col,13+grow);}
+  }else{
+    // Bare shins under torn shorts.
+    for(const [grow,col] of [[5,ink],[0,front?skin:'#c9946e']])line(...knee,...foot,col,11+grow);
+    const short=[mix(hip[0],knee[0],1.08),mix(hip[1],knee[1],1.08)];
+    for(const [grow,col] of [[5,ink],[0,front?'#5d6522':'#454b18']])line(...hip,...short,col,18+grow);
+    if(front){
+      circle(mix(hip[0],knee[0],.45)+2,mix(hip[1],knee[1],.45),3.4,'#b9a35a');
+      circle(mix(hip[0],knee[0],.8)-3,mix(hip[1],knee[1],.8),2.6,'#b9a35a');
+    }
+    const a=Math.atan2(knee[1]-hip[1],knee[0]-hip[0]);
+    at(...short);ctx.rotate(a-pi/2);shape('M-11 -2L-7 7L-3 0L1 8L5 0L9 6L11 -2Z',front?'#5d6522':'#454b18',ink,1.4);restore();
+  }
+  restore();
+}
+function lookTrainer(x,y,turn,front){
+  at(x,y);ctx.rotate(turn);
+  if(head===OTTER){
+    shape('M-8 0V-9Q0 -13 8 -8L17 -3Q19 1 15 1H-8Z',front?fur[2]:'#3a2414',ink,2);
+    for(const t of [6,11,16])line(t,-2,t+2,1,'#2a180c',1.6);
+  }else if(head===BONES){
+    for(const t of [-4,2,8,13])line(-6,-6,t,-1,front?bone:'#bdb59e',3);circle(-6,-7,4,front?bone:'#bdb59e',ink,1.2);
+  }else if(head===HOOD){
+    shape('M-6 0L-5 -12L5 -12L7 -7L14 -4L15 0Z','#090b11','#161d26');line(-5,-11,6,-11,'#685549',2);
+  }else if(head===PUFF){
+    shape('M-9 0Q-10 -12 2 -12Q16 -10 17 -2Q17 1 13 1H-9Z',front?puffPink[1]:puffPink[2],ink,2);line(-7,-1,14,-1,'#e48ab3',2);
+  }else{
+    shape('M-8 0V-9Q-2 -12 4 -9L14 -5Q18 -2 16 1H-8Z',front?skin:'#c9946e',ink,1.8);
+    for(const t of [9,12.5,15.5])circle(t,-2,1.8,front?'#f0c4a0':'#d0a080',ink,.8);
+  }
+  restore();
+}
+function lookCoat(fl){
+  if(head===OTTER){
+    const t=fl*.6;
+    shape('M-12 -46Q-40 -40 '+(-58+t)+' '+(-14+fl*.3)+'Q'+(-70+t)+' '+(-4+fl*.3)+' '+(-62+t)+' '+(-2+fl*.3)+'Q-40 -14 -8 -34Z',vertical(-46,46,fur[1],fur[2]),ink,2.2);
+    shape('M-15 -88Q-28 -72 -24 -50Q-20 -36 -10 -32H12Q24 -40 21 -62Q18 -82 8 -89Z',vertical(-89,58,...fur),ink,2.4);
+    shape('M-2 -84Q14 -78 14 -60Q12 -42 2 -38Q-6 -50 -6 -66Z','#e8d2b0',ink,1.4);
+    for(const [x,y] of [[-16,-70],[-18,-56],[-12,-44]])line(x,y,x+5,y+3,'#a87648',1.6);
+  }else if(head===BONES){
+    line(-3,-88,-3,-44,ink,8);line(-3,-88,-3,-44,bone,4);
+    for(let i=0;i<4;i++){const y=-80+i*8,w=15-i*1.5;shape('M-3 '+y+'Q'+(-3-w)+' '+(y+2)+' '+(-3-w+3)+' '+(y+7),null,ink,5);shape('M-3 '+y+'Q'+(-3+w)+' '+(y+2)+' '+(-3+w-3)+' '+(y+7),null,ink,5);
+      shape('M-3 '+y+'Q'+(-3-w)+' '+(y+2)+' '+(-3-w+3)+' '+(y+7),null,bone,2.6);shape('M-3 '+y+'Q'+(-3+w)+' '+(y+2)+' '+(-3+w-3)+' '+(y+7),null,bone,2.6);}
+    shape('M-15 -50Q-3 -42 10 -50L12 -40Q-3 -34 -16 -40Z',bone,ink,2);
+    shape('M-14 -88Q-3 -92 10 -88',null,ink,6);shape('M-14 -88Q-3 -92 10 -88',null,bone,3);
+    glow(-3,-66,16,'#7fe8ff30');
+  }else if(head===HOOD){
+    const tail=-70+fl*.55,anim=fl;
+    shape('M-7 -94Q-26 -89 -29 -65Q-41 -37 '+(tail-14)+' '+(-30+fl)+'L'+tail+' '+(-24+fl)+'L-60 -14L-51 -19L-48 -11L-35 -19L-44 -8L-26 -17L-23 -11L-12 -17L2 -13L12 -32L0 -81Z',vertical(-90,80,'#111a25','#05070e','#10111b'),'#0c1018',1.4);
+    shape('M-12 -85Q-34 -43 '+tail+' '+(-24+fl)+'Q-30 -30 -12 -85M-10 -69Q-23 -36 -43 -21Q-23 -29 -10 -69M-6 -65L-28 -18L-12 -28Z','#1b2430');
+    shape('M-12 -89Q-32 -68 -21 -52L-29 -22L-4 -29L6 -21L21 -28L8 -54L16 -80L9 -90Z','#080d16','#121821');
+    shape('M-17 -77L7 -84L13 -71L4 -56L-14 -53Z','#1c2633');
+    shape('M-11 -52L6 -53L19 -29L9 -22L2 -42L-3 -23L-24 -20Z','#111927');
+    line(-17,-80,9,-56,'#503c36',5);line(-17,-81,9,-57,'#9b7955',1);
+    line(-16,-51,10,-55,'#46302a',6);line(-16,-54,10,-58,'#aa8d60',1);
+    box(3,-58,7,7,'#b49766');box(4,-57,5,4,ink);
+    const tip=-101+fl*.68;
+    shape('M-3 -88C-42 '+(-86+anim)+' -58 '+(-62+fl)+' '+tip+' '+(-75+fl)+'L'+(tip+15)+' '+(-66+fl)+'L'+(tip+5)+' '+(-64+fl)+'Q-67 '+(-57+fl)+' -45 '+(-68+anim)+'Q-18 -81 -5 -77Z','#821e2a');
+    shape('M-12 -83Q-55 '+(-56+anim)+' '+(tip+18)+' '+(-55+fl)+'Q-53 '+(-52+fl)+' -5 -81Z','#501727');
+  }else if(head===PUFF){
+    circle(4,-68,44,vertical(-112,88,...puffPink),ink,3);
+    shape('M-30 -86Q-24 -104 -4 -108',null,'#ffffffa0',3);
+  }else{
+    // Bare belly, an open ragged vest and a rope for a belt.
+    shape('M-13 -86Q0 -90 13 -84L17 -54Q14 -40 0 -40Q-14 -40 -15 -54Z',vertical(-90,52,'#f0c09a',skin,'#c98e66'),ink,2);
+    for(const [x,y] of [[-2,-74],[4,-70],[0,-64],[6,-60],[-4,-58]])line(x,y,x+2,y+3,'#8a8a8a',1.2);
+    circle(2,-50,1.8,'#a0603c');
+    shape('M-14 -88Q-24 -66 -20 -40L-16 -34L-12 -40L-8 -33L-4 -42L-6 -64Q-7 -80 -4 -88Z',vertical(-88,56,'#a8782e','#8a5c1e','#6a4414'),ink,2);
+    shape('M10 -86Q20 -74 18 -56L16 -40L12 -46L9 -38L8 -60Q8 -76 6 -86Z','#7a5018',ink,2);
+    for(const [x,y,r] of [[-14,-60,4],[-11,-46,3],[13,-62,3]])circle(x,y,r,'#c9a44a90');
+    line(-15,-43,17,-41,ink,5);line(-15,-43,17,-41,'#c8b37a',3);
+  }
+}
+function lookHead(which){
+  if(which===OTTER){
+    circle(-8,-40,5,fur[1],ink,1.8);circle(8,-42,5,fur[1],ink,1.8);
+    shape('M-20 -10Q-26 -34 -6 -44Q14 -48 24 -34Q34 -28 32 -18Q30 -6 16 -4Q-8 2 -20 -10Z',vertical(-48,46,...fur),ink,2.6);
+    shape('M10 -22Q22 -28 32 -20Q32 -8 18 -6Q8 -8 10 -22Z','#e8d2b0',ink,1.6);
+    shape('M26 -25Q32 -26 33 -21Q30 -18 26 -20Z',ink);
+    circle(13,-31,3.2,ink);circle(14,-32,1,'#ffffff');
+    line(20,-15,26,-13,ink,1.6);
+    for(const [a,b] of [[-17,-12],[-13,-17],[-9,-21]]){line(24,a+4,40,b+2,'#f4ead6',1);}
+  }else if(which===BONES){
+    shape('M-18 -12Q-26 -36 -6 -46Q16 -50 24 -32Q28 -22 24 -16L22 -8Q8 -4 -10 -6Z',vertical(-50,46,'#fbf7ea',bone,'#b9b19a'),ink,2.6);
+    shape('M2 -8L24 -10L22 2Q10 6 0 2Z',bone,ink,2);
+    for(let i=0;i<5;i++)line(4+i*4,-9,4+i*4,-3,ink,1.4);
+    shape('M6 -34Q14 -38 20 -32Q20 -24 12 -24Q6 -26 6 -34Z','#0b0d12',ink,1.2);
+    glow(13,-29,8,'#7fe8ff88');circle(13,-29,1.8,'#bff4ff');
+    shape('M22 -22L26 -16L21 -16Z','#0b0d12');
+    shape('M-12 -38L-6 -30L-10 -24',null,'#8e8670',1.4);
+  }else if(which===HOOD){
+    ctx.translate(-2,84);
+    shape('M-22 -76Q-22 -91 -16 -101L-15 -110Q-9 -120 3 -120Q14 -119 18 -105L22 -98L15 -95L12 -84L4 -80L-3 -82Z','#0a101a','#334453',1);
+    shape('M-19 -85Q-13 -104 4 -113L15 -108Q11 -122 -2 -118Q-17 -115 -19 -85','#1c2734');
+    shape('M-13 -91Q-6 -109 14 -108L21 -98L17 -94L12 -85L5 -82L-5 -86Z','#01040a');
+    shape('M-14 -90Q-9 -110 12 -111L22 -98L14 -106Q-1 -105 -14 -90','#455565');
+    shape('M-22 -83Q-9 -82 1 -89L15 -86L12 -78L-8 -76L-19 -79Z','#631822');
+    line(-13,-80,11,-84,'#bd4340',1.6);
+    glow(11,-96,8,'#ffd77b82');line(9,-95,14,-96,'#ffdf95',1.35);
+    circle(-9,-78,3,gold);
+  }else if(which===PUFF){
+    // The round body is the head too, its face sits on the front.
+    shape('M-24 -20L-30 -46L-8 -30Z',puffPink[1],ink,2.2);shape('M-24 -24L-27 -40L-13 -30Z','#3b2433');
+    shape('M14 -30L26 -50L30 -24Z',puffPink[1],ink,2.2);shape('M17 -30L25 -44L27 -27Z','#3b2433');
+    shape('M-2 -26Q-10 -36 2 -40Q12 -40 8 -30Q4 -26 0 -30',null,ink,4.4);shape('M-2 -26Q-10 -36 2 -40Q12 -40 8 -30Q4 -26 0 -30',null,puffPink[0],2.4);
+    for(const x of [12,32]){circle(x,4,8.5,'#ffffff',ink,2);circle(x+2,5,5.5,'#2f7fa8');circle(x+2,5,2.6,ink);circle(x,2,2,'#ffffff');}
+    shape('M18 20Q22 24 26 20',null,ink,2);
+    glow(40,16,9,'#ff7fae90');glow(4,16,7,'#ff7fae70');
+  }else{
+    // Bald and grinning, with a big grey beard.
+    shape('M-14 -16Q-24 -14 -22 -24Q-20 -32 -14 -28',null,'#cfcfcf',5);
+    shape('M-18 -10Q-24 -34 -6 -46Q14 -52 24 -36Q30 -26 26 -14Q20 -2 4 -2Q-12 -2 -18 -10Z',vertical(-50,48,'#f6caa4',skin,'#c98e66'),ink,2.6);
+    circle(-8,-22,5,'#d9a07a',ink,1.6);
+    shape('M2 -37Q10 -42 16 -36M17 -37Q23 -41 28 -35',null,'#f4f4f0',4);
+    circle(11,-30,2.4,ink);circle(23,-30,2.4,ink);
+    shape('M17 -28L22 -20L16 -19',null,'#a86a44',2);
+    shape('M-10 -16Q-12 4 -2 22Q8 38 18 26Q30 16 30 -4Q28 -14 22 -14Q16 -8 8 -10Q0 -16 -10 -16Z',vertical(-16,50,'#f2f2ee','#cfcfcf','#a9a9a9'),ink,2);
+    for(const [x,y] of [[0,0],[6,10],[14,4],[10,18],[20,12]])line(x,y,x+1,y+6,'#9a9a9a',1.2);
+    shape('M8 -12Q16 -2 26 -12Q24 -4 16 -2Q10 -4 8 -12Z','#5a1414',ink,1.4);shape('M12 -8Q16 -4 21 -8Q18 -4 14 -5Z','#d8283a');
+    box(13,-12,3,3,'#f4f0e0');
+  }
+}
+function lookTop(which){
+  if(which===OTTER){circle(0,0,11,fur[1],ink,2);circle(-5,-8,3,fur[2]);circle(-5,8,3,fur[2]);circle(9,0,3,'#e8d2b0');}
+  else if(which===BONES){circle(0,0,10.5,bone,ink,2);line(-4,-4,2,1,'#8e8670',1.4);circle(6,-3,2,'#0b0d12');circle(6,3,2,'#0b0d12');}
+  else if(which===HOOD){circle(0,0,12,'#0a101a','#334453',2);circle(3,0,6,'#01040a');circle(5,0,1.6,'#ffdf95');}
+  else if(which===PUFF){circle(0,0,13,puffPink[1],ink,2);shape('M-2 0Q-6 -6 0 -8Q6 -8 4 -2',null,ink,2.4);}
+  else{circle(0,0,11,skin,ink,2);circle(-2,0,7,'#f6caa4');circle(9,0,4,'#cfcfcf');}
+}
 // Baggy trouser leg with a side pocket, gathered over a fat trainer.
 function trouser(hip,knee,foot,front){
+  if(head>=OTTER){lookTrouser(hip,knee,foot,front);return;}
   const c=front?cargo:cargoDark;
   for(const [grow,col] of [[5,ink],[0,c]]){
     save();ctx.lineCap=ctx.lineJoin='round';
@@ -13,6 +163,7 @@ function trouser(hip,knee,foot,front){
   at(x,y);ctx.rotate(Math.atan2(knee[0]-hip[0],hip[1]-knee[1]+50)*-.5);shape('M-5 -6H6V5H-5Z','#4b555f',ink,1.3);line(-5,-3,6,-3,'#6b7680',1.3);restore();
 }
 function trainer(x,y,turn,front){
+  if(head>=OTTER){lookTrainer(x,y,turn,front);return;}
   at(x,y);ctx.rotate(turn);
   shape('M-8 0V-11Q-2 -15 5 -12L9 -7L17 -4Q19 0 16 1H-8Z',front?'#e9e6df':'#a9a8a6',ink,2);
   shape('M-7 -11L4 -12L7 -8L-1 -5Z','#b3262e');line(-8,0,16,0,'#ffffff',2.6);line(-8,2,16,2,ink,1.3);restore();
@@ -54,7 +205,7 @@ function heroFigure(p){
   if(running){
     ctx.translate(0,-46+4*cos(p.walk*2));ctx.rotate(.45+.045*sin(p.walk*2));ctx.translate(0,46);
     const reach=sin(p.walk)*33;
-    limb([[4,-76],[reach,-57],[reach+20,-62-reach*.45]],11,'#141a25');circle(reach+22,-63-reach*.45,5.6,'#22262c',ink,1.6);
+    limb([[4,-76],[reach,-57],[reach+20,-62-reach*.45]],11,armColors()[1]);circle(reach+22,-63-reach*.45,5.6,armColors()[2],ink,1.6);
   }else{
     ctx.translate(0,bob+(p.heal?9:0));
     ctx.rotate(p.stun?-.18:cut?(-.12*wind+.29*sweep)*(1-returning):step?.08:0);
@@ -73,7 +224,7 @@ function heroFigure(p){
   if(p.heal)angle=-2.56;
   const x=running?-2-sin(p.walk)*23:13+(fist?46:10)*extend-6*wind*(1-sweep);
   const y=running?-40:p.parry?-81:-52-(fist?15:7)*extend;
-  limb([[-9,-76],[x*.5-17+extend*14,y+3],[x,y]],11.5,coat[0]);
+  limb([[-9,-76],[x*.5-17+extend*14,y+3],[x,y]],11.5,armColors()[0]);
   at(x,y);
   if(fist){
     ctx.rotate(p.parry?-1:running?1.5:-.14);
@@ -90,7 +241,7 @@ function heroFigure(p){
       shape('M96 30Q128 41 148 24L144 18Q128 31 104 26Z','#f4e3ba');
       circle(123,0,5,gold,ink,2);
     }else{at(-13,52);sword(angle,false,false);restore();}
-    circle(0,0,6,'#22262c','#a89576',1.4);
+    circle(0,0,6,armColors()[2],'#a89576',1.4);
   }
   restore();
   if(cut&&phase>.3&&phase<.78){
@@ -109,6 +260,7 @@ function heroFigure(p){
 }
 // A long open parka with a frayed tail over a red hoodie, a chest bag and a gold chain.
 function heroCoat(fl){
+  if(head>=OTTER){lookCoat(fl);return;}
   const t=-58+fl*.5,e=-20+fl*.8;
   shape('M-13 -86Q-27 -70 -28 -50Q-36 -34 '+t+' '+(e-6)+'L'+(t+7)+' '+(e+3)+'L'+(t+6)+' '+(e+11)+'L'+(t+17)+' '+(e+7)+'L-33 -10L-25 -18L-17 -9L-9 -19L-2 -50Z',vertical(-86,78,...coat),ink,2.4);
   shape('M-16 -70Q-26 -44 '+(t+12)+' '+(e+1)+'M-11 -58Q-18 -34 -25 -17',null,'#3b475a',1.6);
@@ -128,6 +280,7 @@ function heroCoat(fl){
 }
 // The origin is the neck.
 function heroHead(which){
+  if(which>=OTTER){lookHead(which);return;}
   if(which===0){
     // Carved from one block, asleep, with somebody's blue light behind the cracks.
     shape('M-23 -6Q-31 -28 -19 -42Q-4 -54 13 -46Q25 -39 23 -22L27 -14L22 -11Q24 2 12 7Q-12 11 -23 -6Z',vertical(-50,58,'#b9c0c2','#858f95','#4e585f'),ink,2.8);
@@ -162,22 +315,23 @@ function heroHead(which){
 }
 // The same head from above, in the sunroof. It looks right.
 function headTop(which){
+  if(which>=OTTER){lookTop(which);return;}
   if(which===0){circle(0,0,11,'#858f95',ink,2);for(let i=0;i<7;i++){const a=.8+i*.78;circle(cos(a)*8,sin(a)*8,4,'#b3bbbe',ink,1);}line(-5,-3,2,2,'#9be4ff',1.8);}
   else if(which===1){circle(0,0,11,'#93a0a9',ink,2);for(let i=0;i<8;i++)line(0,0,cos(i*pi/4)*10,sin(i*pi/4)*10,'#5d6a74',1.5);circle(0,0,3.4,'#b98f4b',ink,1.3);line(9,-4,9,4,'#080b10',3);}
   else{for(let i=0;i<12;i++)line(0,0,cos(i*pi/6)*15,sin(i*pi/6)*15,'#e3a93d',3);circle(0,0,9.5,'#ffe08a',ink,2);circle(-1,-1,5,'#fff3c0');}
 }
-// The choice before a new run.
+// The choice before a new run: four looks in a row, two rows.
 function headMenu(mid){
-  label('Válassz fejet',mid,112,46,ivory,3);ornament(mid,166,137);
+  label('Válassz kinézetet',mid,70,40,ivory,3);ornament(mid,112,137);
   heads.forEach((name,i)=>{
-    const x=317+i*323,lit=selected===i;
-    box(x-147,206,294,324,lit?gold:'#635846');box(x-146,207,292,322,lit?'#23232a':'#0b111a');
-    glow(x,360,150,lit?'#d58a3650':'#31465c40');
+    const {x,y}=lookSpot(i),lit=selected===i;
+    box(x-146,y,292,236,lit?gold:'#635846');box(x-145,y+1,290,234,lit?'#23232a':'#0b111a');
+    glow(x,y+110,120,lit?'#d58a3650':'#31465c40');
     const was=head;head=i;
-    heroFigure({...hero,x,y:478,vx:0,vy:0,dir:1,walk:0,cut:0,dash:0,inv:0,scale:lit?1.72:1.5});
+    heroFigure({...hero,x,y:y+192,vx:0,vy:0,dir:1,walk:0,cut:0,dash:0,inv:0,scale:lit?1.12:1.02});
     head=was;
-    label(name.toUpperCase(),x,506,touch.on?23:20,lit?ivory:gold,3);
+    label((touch.on?'':(i+1)+'  ')+name.toUpperCase(),x,y+216,touch.on?21:18,lit?ivory:gold,2);
   });
-  label(touch.on?'Koppints arra, amelyiket kéred.':'A  /  D    Választás          ENTER    Indulás',mid,590,touch.on?24:17,'#eee1ce',1,'Arial');
-  label('A fej csak külső, a játékon nem változtat.',mid,632,touch.on?21:16,gold);
+  label(touch.on?'Koppints arra, amelyiket kéred.':'Nyilak    Választás          ENTER    Indulás',mid,668,touch.on?22:16,'#eee1ce',1,'Arial');
+  label('A kinézet csak külső, a játékon nem változtat.',mid,700,touch.on?19:15,gold);
 }

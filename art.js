@@ -346,9 +346,8 @@ function hud() {
   const boss=enemies.find(e=>e.boss&&e.active);
   if(p.perfect>0)label(p.parried?'HÁRÍTÁS':'TÖKÉLETES KITÉRÉS',640,153,20,gold,3);
   else if(p.reborn>0)label('FŐNIXHAMU',640,153,24,'#ffb45a',4);
-  else if(p.stung>0){
-    label('A TERMÁLVÍZ CSÍPÉSE',640,153,24,'#d6f26a',4);label('A pap áldása: minden csapásod tovább csíp',640,182,touch.on?20:17,ivory,1);
-  }else if(p.pickup>0)label('+1 GYÓGYITAL',640,153,20,gold,3);
+  else if(p.stung>0)stingNews(p);
+  else if(p.pickup>0)label('+1 GYÓGYITAL',640,153,20,gold,3);
   if(!boss&&!cleared&&!land?.drive&&enemies.every(e=>e.x<camX)){
     label('‹   Ellenfél maradt mögötted',640,653,20,gold);
   }
@@ -372,14 +371,90 @@ function stingIcon(y){
   shape('M107 '+(y-16)+'Q117 '+(y-3)+' 113 '+(y+1)+'Q107 '+(y+6)+' 101 '+(y+1)+'Q97 '+(y-3)+' 107 '+(y-16)+'Z','#b9de3f',ink,1.6);
   label('A termálvíz csípése',122,y,14,'#d6f26a',.5,'Georgia','left');
 }
+// What the gift does, in the middle of the screen, while it is new.
+function stingNews(p){
+  const fade=Math.min(1,p.stung/.6,(8-p.stung)/.3),hit=Math.round(p.power),extra=(p.power*.1).toFixed(1).replace('.',',');
+  save();ctx.globalAlpha=clamp(fade,0,1);
+  box(330,128,620,226,'#0a130bdd');box(330,128,620,3,'#d6f26a');box(330,351,620,3,'#d6f26a');
+  glow(640,150,120,'#c4e84e30');
+  shape('M392 152Q404 168 399 173Q392 180 385 173Q380 168 392 152Z','#b9de3f',ink,1.6);
+  shape('M888 152Q900 168 895 173Q888 180 881 173Q876 168 888 152Z','#b9de3f',ink,1.6);
+  label('A TERMÁLVÍZ CSÍPÉSE',640,166,30,'#d6f26a',4);
+  label('A szent pap áldása. A menet végéig tart.',640,204,18,gold,1);
+  label('Minden csapásod után a sebzés további 10%-a',640,240,20,ivory);
+  label('2 másodperc alatt lecsíp az ellenfélről.',640,268,20,ivory);
+  label('Most: '+hit+' sebzésű csapás után még '+extra+' csíp le.',640,302,18,'#d6f26a');
+  label('Megölni nem tud vele senkit, 1 életerőnél megáll.',640,330,16,'#bac4d0');
+  restore();
+}
+// A small picture of each weapon on its button.
+function weaponIcon(id,x,y,lit){
+  at(x,y);
+  const c=lit?gold:'#8a8f98';
+  if(id==='sword'){
+    ctx.rotate(-.78);
+    shape('M-4 -30L4 -30L3 14L-3 14Z','#adc3cd',ink,1.4);shape('M0 -38L4 -30L-4 -30Z','#d5e5e9',ink,1.2);
+    box(-12,14,24,4,c);box(-2.5,18,5,12,'#6b4630');circle(0,32,3.6,c);
+  }else if(id==='fist'){
+    shape('M-15 -9L10 -12Q20 -8 17 10L-13 12Z','#a8693f',ink,2);
+    for(let i=-1;i<=1;i++)circle(14,i*7,5.2,c,ink,1.5);
+    line(-11,-8,-11,9,'#dabb86',4);
+  }else{
+    ctx.rotate(-.78);
+    line(0,-30,0,32,'#a26234',6);
+    shape('M1 -30L19 -38Q24 -24 19 -10L1 -18Z','#879dad',ink,1.8);line(19,-37,19,-11,'#e3edf3',2);
+  }
+  restore();
+}
 function roleChoice(){
   weapons.forEach((w,i)=>{
     const x=400+240*i,lit=weapon===w;
     box(x-113,592,226,62,lit?'#392b19e8':'#0a1019df');
     line(x-113,652,x+113,652,lit?gold:'#555660',lit?3:1);
-    label((touch.on?'':(i+1)+'   ')+w.name,x,611,touch.on?24:19,lit?gold:ivory,2,'Arial');
-    label(w.hint,x,636,touch.on?18:15,lit?ivory:'#bac4d0',0,'Arial');
+    if(lit)glow(x-80,623,34,'#d58a3640');
+    weaponIcon(w.id,x-80,623,lit);
+    label((touch.on?'':(i+1)+'   ')+w.name,x+24,611,touch.on?24:19,lit?gold:ivory,2,'Arial');
+    label(w.hint,x+24,636,touch.on?16:14,lit?ivory:'#bac4d0',0,'Arial');
   });
+}
+// The two ways on after a death, big and apart.
+function deathChoice(){
+  const pulse=.5+.5*sin(time*4);
+  deathCards.forEach(({x,key},i)=>{
+    const main=i===0;
+    box(x-175,cardTop,350,cardBottom-cardTop,main?gold:'#6d6a73');
+    box(x-173,cardTop+2,346,cardBottom-cardTop-4,main?'#2a2213':'#11151d');
+    if(main)glow(x,cardTop+40,150,'#d58a36'+Math.round(30+40*pulse).toString(16));
+    const cap=touch.on?'KOPPINTS':key==='Enter'?'ENTER':'R';
+    const w=touch.on?150:key==='Enter'?120:58;
+    box(x-w/2,cardTop+16,w,40,main?gold:'#9aa0aa');box(x-w/2+2,cardTop+18,w-4,36,main?'#4a3a1c':'#232833');
+    label(cap,x,cardTop+37,touch.on?20:24,main?'#ffe7b0':ivory,2,'Arial');
+    label(main?'ÚJRA A PÁLYA ELEJÉRŐL':'ÚJ MENET',x,cardTop+82,main?24:26,main?ivory:'#e6e1d6',2);
+    label(main?'Az áldásaid megmaradnak.':'Az első pályától, áldások nélkül.',x,cardTop+114,16,main?gold:'#bac4d0',0,'Arial');
+  });
+}
+// The run is over and won.
+function victory(mid){
+  for(let i=0;i<70;i++){
+    const x=(randomAt(i)*W+40*sin(time*1.3+i))%W,y=((randomAt(i+99)*H+time*(60+randomAt(i+7)*90))%(H+40))-20;
+    at(x,y);ctx.rotate(time*3+i);box(-5,-2.5,10,5,['#d3b480','#d16955','#7fd28b','#7ab7ff','#efe9d9'][i%5]);restore();
+  }
+  const lift=4*sin(time*2);
+  glow(mid,118+lift,120,'#ffc95a55');
+  at(mid,118+lift);
+  shape('M-40 -42H40Q40 10 6 22V38H22V48H-22V38H-6V22Q-40 10 -40 -42Z',vertical(-42,90,'#fff0b0','#e0b050','#8a6420'),ink,3);
+  shape('M-40 -32Q-66 -30 -60 -6Q-54 10 -30 8M40 -32Q66 -30 60 -6Q54 10 30 8',null,'#e0b050',5);
+  label('8',0,-12,30,'#6b4a14',0);
+  restore();
+  save();ctx.shadowBlur=24;ctx.shadowColor='#ffb84a';
+  label('GYŐZTÉL!',mid,232,76,'#ffd98a',10);restore();
+  label('GG',mid,300,44,ivory,12);
+  label('Végigvitted mind a '+zones.length+' pályát, Hollóvár szabad.',mid,348,21,gold,1);
+  const mm=Math.floor(runTime/60),ss=String(Math.floor(runTime%60)).padStart(2,'0');
+  label('Halálok   '+deaths+'      Legyőzött ellenfelek   '+kills+'      Idő   '+mm+':'+ss,mid,392,19,ivory,0,'Arial');
+  label('Legkevesebb halál eddig   '+best,mid,424,17,'#bac4d0',0,'Arial');
+  box(mid-180,456,360,70,gold);box(mid-178,458,356,66,'#2a2213');
+  label(touch.on?'KOPPINTS:   ÚJ MENET':'ENTER    ÚJ MENET',mid,491,22,'#ffe7b0',3,'Arial');
 }
 // The buttons carry their names during a pause, so only the gestures need words.
 function touchHelp(mid){
@@ -433,15 +508,14 @@ function menu() {
     if(lands[stage]?.drive)rows.splice(0,rows.length-2,...lands[stage].help);
     rows.forEach(([key,act],i)=>{label(key,606,244+i*36,20,gold,0,'Georgia','right');label(act,674,244+i*36,20,ivory,0,'Georgia','left');});
     label('ESC    VISSZA',mid,601,17,gold,3,'Arial');
-  }else{
-    label(scene==='dead'?'MEGHALTÁL':'KIHUNYT A LÁNG',mid,222,scene==='dead'?60:44,scene==='dead'?'#d16955':ivory,7);
-    ornament(mid,289,198);
-    label('Halálok   '+deaths+'       /       Legyőzött ellenfelek   '+kills,mid,350,23);
-    if(scene==='won')label('Legkevesebb halál   '+best,mid,408,20,gold);
-    const again=scene==='dead'?'ÚJRA A PÁLYA ELEJÉRŐL':'ÚJ MENET';
-    label(touch.on?'KOPPINTS:  '+again:'ENTER    '+again,mid,touch.on?540:571,touch.on?25:16,ivory,3,'Arial');
-    if(scene==='dead')label(touch.on?'ÚJ MENET AZ ELEJÉRŐL':'R    ÚJ MENET AZ ELEJÉRŐL',mid,688,touch.on?22:15,gold,2,'Arial');
+  }else if(scene==='won'){victory(mid);roleChoice();}
+  else{
+    label('MEGHALTÁL',mid,212,60,'#d16955',7);
+    ornament(mid,272,198);
+    label('Halálok   '+deaths+'       /       Legyőzött ellenfelek   '+kills,mid,330,23);
+    deathChoice();
     roleChoice();
+    if(!touch.on)label('1  /  2  /  3    fegyverváltás',mid,688,15,'#bac4d0',2,'Arial');
   }
 }
 function jointPickup(){

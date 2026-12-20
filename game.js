@@ -39,14 +39,20 @@ let trainDist=0,clouds=[];
 let fallen=[];
 const weapons=[
   {id:'sword',name:'KARD',hint:'Kiegyensúlyozott',power:28,cost:18,duration:.34,delay:.4,reach:142,push:17},
-  {id:'fist',name:'BOXER',hint:'Gyors, rövid ütések',power:17,cost:11,duration:.21,delay:.24,reach:82,push:8},
+  {id:'fist',name:'BOXER',hint:'Gyors, rövid ütések',power:17,cost:11,duration:.21/1.15,delay:.24/1.15,reach:82,push:8},
   {id:'axe',name:'BALTA',hint:'Lassú, széles csapás',power:42,cost:27,duration:.51,delay:.62,reach:179,push:28}
 ];
 let weapon=weapons[0];
-function selectWeapon(x){weapon=weapons[clamp(Math.floor((x-280)/240),0,2)];}
+function selectWeapon(x){weapon=weapons[clamp(Math.floor((x-280)/240),0,2)];saveRun();}
 const swingPhase=p=>clamp(1-p.cut/weapon.duration,0,1);
 // Looks only. Drawn by hos.js.
-const heads=['Kőfej','Hagymafej','Napfej'];
+const heads=['Kőfej','Hagymafej','Napfej','Vidra','Csontváz','Az eredeti','Pamacs','Csöves'];
+// Where each look stands on the choice screen: four in a row, two rows.
+const lookSpot=i=>({x:182+i%4*305,y:146+Math.floor(i/4)*252});
+// The two ways on after a death: the left card is Enter, the right one is R.
+const deathCards=[{x:450,key:'Enter'},{x:830,key:'KeyR'}],cardTop=392,cardBottom=528;
+const deathCard=(x,y)=>y>=cardTop&&y<=cardBottom?deathCards.find(c=>Math.abs(x-c.x)<=175):null;
+let runTime=0;
 let head=0;
 const gifts=[
  ['Vérhold','Minden elesett ellenfél után','15 életerőt nyersz.','leech'],
@@ -63,9 +69,10 @@ const gifts=[
 try {
   const save=JSON.parse(localStorage.getItem('hollovar.v1')||'{}');
   best=save.best??null;awakenings=+save.awakenings||0;head=clamp(save.head|0,0,heads.length-1);
+  weapon=weapons.find(w=>w.id===save.weapon)||weapon;
 } catch {}
 function saveRun() {
-  try{localStorage.setItem('hollovar.v1',JSON.stringify({best,awakenings,head}));}catch{}
+  try{localStorage.setItem('hollovar.v1',JSON.stringify({best,awakenings,head,weapon:weapon.id}));}catch{}
 }
 // Everything that follows from the gifts and the weapon.
 function build(){
@@ -86,7 +93,7 @@ function wipe(){
   combo=0;lastCut=-1;motes=[];trainDist=0;wipeFight();
 }
 function reset() {
-  stage=kills=deaths=0;wipe();
+  stage=kills=deaths=runTime=0;wipe();
   hero={x:438,y:plank,vx:0,vy:0,dir:1,walk:0,grounded:true,coyote:.1,hp:100,max:100,full:100,flasks:3,smoke:0,burn:0,flat:0,
     stamina:100,wait:0,inv:0,stun:0,dash:0,cut:0,recover:0,heal:0,potions:3,power:28,regen:33,cost:25,
     land:0,parry:0,guardWait:0,perfect:0,pickup:0,paint:0,crit:0,slow:0,leech:0,pace:1,thorns:0,wings:false,airJump:false,phoenix:false,reborn:0,medicine:48,sting:false,stung:0,blessings:[],hit:new Set()};
@@ -266,7 +273,7 @@ function defeat(e,dir){
   burst(e.x,e.y-50,'#bee9f3',27);
   // A beaten boss leaves a potion behind, so there is something to drink before the gate.
   if(e.boss){slain.add(e.id);p.potions++;}
-  if(e.kind==='novice'){p.sting=true;p.stung=4;burst(p.x,p.y-60,'#c4e84e',40,200);audio.fx('holy');}
+  if(e.kind==='novice'){p.sting=true;p.stung=8;burst(p.x,p.y-60,'#c4e84e',40,200);audio.fx('holy');}
   kills++;
   p.hp=Math.min(p.max,p.hp+p.leech);
 }
@@ -731,7 +738,7 @@ function tick(dt){
   flash=Math.max(0,flash-dt*1.45);red=Math.max(0,red-1.6*dt);
   shake=Math.max(0,shake-dt*37);hero.crit=Math.max(0,hero.crit-dt);
   if(scene==='logo'&&elapsed>3.9)state('title');
-  if(scene==='play')openingLeft=Math.max(0,openingLeft-dt);
+  if(scene==='play'){openingLeft=Math.max(0,openingLeft-dt);runTime+=dt;}
   if(time>nextStorm) {
     flash=.39;nextStorm=time+rand(10,20);audio.fx('thunder');
   }
@@ -790,16 +797,20 @@ function action(k) {
   if(k==='KeyM'){audio.toggle();return;}
   if(k==='KeyF'){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{});return;}
   const ok=k==='Enter'||k==='Space'||k==='Click';
-  if(['title','dead','won'].includes(scene)&&['KeyA','KeyD','ArrowLeft','ArrowRight','Digit1','Digit2','Digit3'].includes(k)){
+  // The run keys pressed while dying must not change the weapon, so after a death only the digits do.
+  const arrows=['KeyA','KeyD','ArrowLeft','ArrowRight'];
+  if(['title','dead','won'].includes(scene)&&(/^Digit[1-3]$/.test(k)||scene==='title'&&arrows.includes(k))){
     const step=k==='KeyD'||k==='ArrowRight'?1:2;
-    weapon=weapons[k.startsWith('Digit')?+k.at(-1)-1:(weapons.indexOf(weapon)+step)%3];return;
+    weapon=weapons[k.startsWith('Digit')?+k.at(-1)-1:(weapons.indexOf(weapon)+step)%3];saveRun();return;
   }
   if(scene==='logo'&&ok){audio.start();state('title');return;}
   if(scene==='title'&&ok){selected=head;state('heads');return;}
   if(scene==='heads'){
-    if(k==='KeyA'||k==='ArrowLeft')selected=(selected+2)%3;
-    if(k==='KeyD'||k==='ArrowRight')selected=(selected+1)%3;
-    if(/^Digit[1-3]$/.test(k))wear(+k.at(-1)-1);
+    const n=heads.length;
+    if(k==='KeyA'||k==='ArrowLeft')selected=(selected+n-1)%n;
+    if(k==='KeyD'||k==='ArrowRight')selected=(selected+1)%n;
+    if(k==='KeyW'||k==='ArrowUp'||k==='KeyS'||k==='ArrowDown')selected=(selected+4)%n;
+    if(/^Digit[1-8]$/.test(k))wear(+k.at(-1)-1);
     else if(ok)wear(selected);
     else if(k==='Escape')state('title');
     return;
@@ -842,6 +853,7 @@ window.addEventListener('keyup',e=>keyUp(e.code));
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function hovered(e) {
   const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;
+  if(scene==='heads')return heads.map((_,i)=>i).find(i=>{const s=lookSpot(i);return Math.abs(x-s.x)<=146&&y>=s.y&&y<=s.y+236;});
   return [0,1,2].find(i=>Math.abs(x-(317+i*323))<=147&&y>=241&&y<=490);
 }
 function cursor(e){
@@ -864,7 +876,7 @@ canvas.addEventListener('pointerdown',e=>{
   if(scene==='play'&&e.button===0)keys.add('Fire');
   if(scene==='heads'){const i=hovered(e);if(i!=null)wear(i);return;}
   if(scene==='gift'){const i=hovered(e);if(i!=null&&elapsed>giftLock)choose(i);return;}
-  if(scene==='dead'&&m.y>660){action('KeyR');return;}
+  if(scene==='dead'){const c=deathCard(m.x,m.y);if(c)action(c.key);return;}
   action(e.button===2?'RightClick':'Click');
 });
 window.addEventListener('blur',()=>{keys.clear();if(scene==='play')state('pause');});

@@ -108,10 +108,10 @@ const touch=(()=>{
     if(!at||at.scene!==scene)return;
     const x=(at.x-canvas.offsetLeft)*W/canvas.offsetWidth,y=(at.y-canvas.offsetTop)*H/canvas.offsetHeight;
     if(scene==='gift'||scene==='heads'){
-      const i=[0,1,2].find(i=>Math.abs(x-(317+i*323))<=158&&y>=225&&y<=550);
+      const i=scene==='heads'?heads.map((_,i)=>i).find(i=>{const s=lookSpot(i);return Math.abs(x-s.x)<=152&&y>=s.y-8&&y<=s.y+244;}):[0,1,2].find(i=>Math.abs(x-(317+i*323))<=158&&y>=225&&y<=550);
       if(i!=null)scene==='gift'?choose(i):wear(i);
     }else if(['title','dead','won'].includes(scene)&&y>572&&y<654&&Math.abs(x-640)<360)selectWeapon(x);
-    else if(scene==='dead'&&y>660)action('KeyR');
+    else if(scene==='dead'){const c=deathCard(x,y);if(c)action(c.key==='KeyR'?'KeyR':'Enter');}
     else if(scene!=='play'){
       if(scene==='title')goFull();
       action(scene==='pause'?'Escape':'Enter');
