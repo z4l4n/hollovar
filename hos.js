@@ -228,6 +228,7 @@ function heroFigure(p){
   at(x,y);
   if(fist){
     ctx.rotate(p.parry?-1:running?1.5:-.14);
+    for(let i=-1;i<=1;i++)shape(`M12 ${i*7-2.6}L43 ${i*9-.6}L12 ${i*7+2.6}Z`,'#c9d9e2',ink,1.4);
     shape('M-9 -9L10 -12Q19 -8 16 9L-8 10Z','#583422',ink,2);
     for(let i=-1;i<=1;i++)circle(13,i*7,4.7,gold,ink,1.5);
     line(-8,-8,-8,8,'#dabb86',4);

@@ -373,18 +373,14 @@ function stingIcon(y){
 }
 // What the gift does, in the middle of the screen, while it is new.
 function stingNews(p){
-  const fade=Math.min(1,p.stung/.6,(8-p.stung)/.3),hit=Math.round(p.power),extra=(p.power*.1).toFixed(1).replace('.',',');
+  const fade=Math.min(1,p.stung/.6,(4-p.stung)/.3);
   save();ctx.globalAlpha=clamp(fade,0,1);
-  box(330,128,620,226,'#0a130bdd');box(330,128,620,3,'#d6f26a');box(330,351,620,3,'#d6f26a');
-  glow(640,150,120,'#c4e84e30');
-  shape('M392 152Q404 168 399 173Q392 180 385 173Q380 168 392 152Z','#b9de3f',ink,1.6);
-  shape('M888 152Q900 168 895 173Q888 180 881 173Q876 168 888 152Z','#b9de3f',ink,1.6);
-  label('A TERMÁLVÍZ CSÍPÉSE',640,166,30,'#d6f26a',4);
-  label('A szent pap áldása. A menet végéig tart.',640,204,18,gold,1);
-  label('Minden csapásod után a sebzés további 10%-a',640,240,20,ivory);
-  label('2 másodperc alatt lecsíp az ellenfélről.',640,268,20,ivory);
-  label('Most: '+hit+' sebzésű csapás után még '+extra+' csíp le.',640,302,18,'#d6f26a');
-  label('Megölni nem tud vele senkit, 1 életerőnél megáll.',640,330,16,'#bac4d0');
+  box(390,140,500,110,'#0a130bdd');box(390,140,500,3,'#d6f26a');box(390,247,500,3,'#d6f26a');
+  glow(640,160,110,'#c4e84e30');
+  shape('M432 162Q444 178 439 183Q432 190 425 183Q420 178 432 162Z','#b9de3f',ink,1.6);
+  shape('M848 162Q860 178 855 183Q848 190 841 183Q836 178 848 162Z','#b9de3f',ink,1.6);
+  label('A TERMÁLVÍZ CSÍPÉSE',640,184,28,'#d6f26a',4);
+  label('Minden csapásod utána is csíp.',640,226,19,ivory);
   restore();
 }
 // A small picture of each weapon on its button.
@@ -396,6 +392,7 @@ function weaponIcon(id,x,y,lit){
     shape('M-4 -30L4 -30L3 14L-3 14Z','#adc3cd',ink,1.4);shape('M0 -38L4 -30L-4 -30Z','#d5e5e9',ink,1.2);
     box(-12,14,24,4,c);box(-2.5,18,5,12,'#6b4630');circle(0,32,3.6,c);
   }else if(id==='fist'){
+    for(let i=-1;i<=1;i++)shape(`M13 ${i*7-2.4}L34 ${i*9-.5}L13 ${i*7+2.4}Z`,'#c9d9e2',ink,1.2);
     shape('M-15 -9L10 -12Q20 -8 17 10L-13 12Z','#a8693f',ink,2);
     for(let i=-1;i<=1;i++)circle(14,i*7,5.2,c,ink,1.5);
     line(-11,-8,-11,9,'#dabb86',4);
@@ -434,27 +431,40 @@ function deathChoice(){
   });
 }
 // The run is over and won.
+// A dark glass card under slow light, the run in three numbers, and a pill for the next run.
+function pill(x,y,w,h,r,fill,stroke,width=1.5){
+  ctx.beginPath();ctx.roundRect(x,y,w,h,r);
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}
+}
 function victory(mid){
-  for(let i=0;i<70;i++){
-    const x=(randomAt(i)*W+40*sin(time*1.3+i))%W,y=((randomAt(i+99)*H+time*(60+randomAt(i+7)*90))%(H+40))-20;
-    at(x,y);ctx.rotate(time*3+i);box(-5,-2.5,10,5,['#d3b480','#d16955','#7fd28b','#7ab7ff','#efe9d9'][i%5]);restore();
-  }
-  const lift=4*sin(time*2);
-  glow(mid,118+lift,120,'#ffc95a55');
-  at(mid,118+lift);
-  shape('M-40 -42H40Q40 10 6 22V38H22V48H-22V38H-6V22Q-40 10 -40 -42Z',vertical(-42,90,'#fff0b0','#e0b050','#8a6420'),ink,3);
-  shape('M-40 -32Q-66 -30 -60 -6Q-54 10 -30 8M40 -32Q66 -30 60 -6Q54 10 30 8',null,'#e0b050',5);
-  label('8',0,-12,30,'#6b4a14',0);
+  box(0,0,W,H,vertical(0,H,'#0b1220d8','#05070dea','#020306f4'));
+  save();ctx.globalCompositeOperation='lighter';
+  at(mid,170);ctx.rotate(time*.06);
+  for(let i=0;i<14;i++){ctx.rotate(pi/7);ctx.globalAlpha=.05+.03*sin(time*1.3+i);shape('M0 0L-60 -620L60 -620Z','#ffc96a');}
   restore();
-  save();ctx.shadowBlur=24;ctx.shadowColor='#ffb84a';
-  label('GYŐZTÉL!',mid,232,76,'#ffd98a',10);restore();
-  label('GG',mid,300,44,ivory,12);
-  label('Végigvitted mind a '+zones.length+' pályát, Hollóvár szabad.',mid,348,21,gold,1);
+  for(let i=0;i<40;i++){
+    const f=(time*(.05+randomAt(i)*.06)+randomAt(i+40))%1,x=randomAt(i+80)*W+18*sin(time*.8+i),y=H+20-f*(H+60);
+    ctx.globalAlpha=sin(f*pi)*.8;glow(x,y,6+randomAt(i)*6,i%3?'#ffd98a':'#9fd7ff');
+  }
+  restore();
+  glow(mid,170,260,'#ffb84a26');
+  label('HOLLÓVÁR SZABAD',mid,96,15,'#e9c77a',9,'Arial');
+  save();ctx.shadowBlur=30;ctx.shadowColor='#ffb84a88';
+  label('GYŐZTÉL',mid,168,92,vertical(124,90,'#fff6d8','#ffd98a','#d59a3c'),14,'Georgia');restore();
+  line(mid-210,226,mid-24,226,'#e9c77a66',1.2);line(mid+24,226,mid+210,226,'#e9c77a66',1.2);jewel(mid,226,7);
   const mm=Math.floor(runTime/60),ss=String(Math.floor(runTime%60)).padStart(2,'0');
-  label('Halálok   '+deaths+'      Legyőzött ellenfelek   '+kills+'      Idő   '+mm+':'+ss,mid,392,19,ivory,0,'Arial');
-  label('Legkevesebb halál eddig   '+best,mid,424,17,'#bac4d0',0,'Arial');
-  box(mid-180,456,360,70,gold);box(mid-178,458,356,66,'#2a2213');
-  label(touch.on?'KOPPINTS:   ÚJ MENET':'ENTER    ÚJ MENET',mid,491,22,'#ffe7b0',3,'Arial');
+  [['IDŐ',mm+':'+ss],['HALÁL',String(deaths)],['LEGYŐZÖTT',String(kills)]].forEach(([name,value],i)=>{
+    const x=mid-330+i*230;
+    pill(x,262,200,112,18,'#ffffff0d','#ffffff26');
+    label(value,x+100,306,40,ivory,1,'Georgia');
+    label(name,x+100,350,13,'#9fb0c4',4,'Arial');
+  });
+  label('Legkevesebb halál eddig: '+best,mid,404,16,'#9fb0c4',1,'Arial');
+  const beat=.5+.5*sin(time*3);
+  pill(mid-230,440,460,64,32,vertical(440,64,'#ffe3a0','#e0a64a'),'#fff1c8',2);
+  glow(mid,472,200,'rgba(255,200,110,'+(.12+.1*beat)+')');
+  label((touch.on?'KOPPINTS':'ENTER')+'   ·   ÚJ MENET, ÚJ KARAKTER',mid,473,19,'#2a1a06',2,'Arial');
 }
 // The buttons carry their names during a pause, so only the gestures need words.
 function touchHelp(mid){
@@ -903,14 +913,14 @@ function jointSmoke(x,y,bob,speed){
   }
   restore();
 }
-// The priest drops to his knees and calls for the mouse, but dies before he can finish.
+// The priest drops to his knees and calls for Fosóman, but dies before he can finish.
 function lastWords(e){
   const t=farewellTimes.novice-e.life,late=2.1,k=clamp((t-late)/.5,0,1)**2;
   at(e.x,e.y);ctx.globalAlpha=clamp(e.life*2,0,1);
   ctx.rotate(e.dir*(-1.47*k+.05*sin(t*7)*(1-k)));ctx.translate(-e.x,-e.y);figure(e);restore();
   const x=e.x-e.dir*195*k,y=e.y-mix(205,50,k);
-  if(t<late)bubble('Cinci, neked kell megállí...',x,y,t-.2,9);
-  else bubble('Cinci, neked kell megállí...aaahh',x,y,t-late,farewellTimes.novice-late);
+  if(t<late)bubble('Fosóman, neked kell megállí...',x,y,t-.2,9);
+  else bubble('Fosóman, neked kell megállí...aaahh',x,y,t-late,farewellTimes.novice-late);
 }
 // Cutsu lies there, takes a drag and makes his promise.
 function goodbye(e){

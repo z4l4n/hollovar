@@ -39,7 +39,7 @@ let trainDist=0,clouds=[];
 let fallen=[];
 const weapons=[
   {id:'sword',name:'KARD',hint:'Kiegyensúlyozott',power:28,cost:18,duration:.34,delay:.4,reach:142,push:17},
-  {id:'fist',name:'BOXER',hint:'Gyors, rövid ütések',power:17,cost:11,duration:.21/1.15,delay:.24/1.15,reach:82,push:8},
+  {id:'fist',name:'BOXER',hint:'Pörgős, pengés ütések',power:13,cost:8.5,duration:.16,delay:.16,reach:82,push:12},
   {id:'axe',name:'BALTA',hint:'Lassú, széles csapás',power:42,cost:27,duration:.51,delay:.62,reach:179,push:28}
 ];
 let weapon=weapons[0];
@@ -255,7 +255,9 @@ function hitEnemy(e,dir=hero.dir,critical=combo===3,force=1) {
   const planted=e.kind==='beaver'&&e.ai!=='idle'||foes[e.kind]?.steady;
   if(!e.boss&&!planted&&(!e.heavy||e.ai==='idle')&&e.ai!=='flop')e.stun=.15;
   if(!planted)e.impulse=dir*weapon.push*(critical?1.45:1)*force*(e.boss?.23:1);
-  burst(e.x,e.y-53*e.scale,'#ffc980',16);
+  const bleeds=weapon.id==='fist'&&e.kind!=='bike'&&e.kind!=='jeep';
+  if(bleeds){burst(e.x,e.y-53*e.scale,'#c0182c',critical?30:18,critical?300:240);burst(e.x,e.y-53*e.scale,'#6e0a16',critical?14:8,150);}
+  else burst(e.x,e.y-53*e.scale,'#ffc980',16);
   const impact=weapon.id==='axe'?1.3:weapon.id==='fist'?.65:1;
   shake=Math.max(shake,(critical?7:4)*impact*force);
   freeze=Math.max(freeze,(critical?.078:.038)*impact*force);
@@ -273,7 +275,7 @@ function defeat(e,dir){
   burst(e.x,e.y-50,'#bee9f3',27);
   // A beaten boss leaves a potion behind, so there is something to drink before the gate.
   if(e.boss){slain.add(e.id);p.potions++;}
-  if(e.kind==='novice'){p.sting=true;p.stung=8;burst(p.x,p.y-60,'#c4e84e',40,200);audio.fx('holy');}
+  if(e.kind==='novice'){p.sting=true;p.stung=4;burst(p.x,p.y-60,'#c4e84e',40,200);audio.fx('holy');}
   kills++;
   p.hp=Math.min(p.max,p.hp+p.leech);
 }
@@ -823,8 +825,13 @@ function action(k) {
     else if(ok&&elapsed>giftLock)choose(selected);
     return;
   }
-  if(scene==='won'||scene==='dead'){
-    if(elapsed>.72&&(ok||k==='KeyR')){scene==='dead'&&k!=='KeyR'?retry():reset();state('play');}
+  // After a win the next run starts with the choice of looks.
+  if(scene==='won'){
+    if(elapsed>.72&&(ok||k==='KeyR')){selected=head;state('heads');}
+    return;
+  }
+  if(scene==='dead'){
+    if(elapsed>.72&&(ok||k==='KeyR')){k!=='KeyR'?retry():reset();state('play');}
     return;
   }
   if(scene!=='play')return;

@@ -1,16 +1,14 @@
-// Stage 7: the cheese cellar. The holy priest with his tub and candle, then the mouse and its cat.
+// Stage 7: the cheese cellar. The holy priest with his tub and candle, then Fosóman.
 (()=>{
 const land=6,begin=()=>gates[land-1];
 lands[land]={
   rain:false,joint:1160,hint:'Csitt! Valaki imádkozik a sajtok között.',
   enter(left,right){
-    foes.rider?.trap.set(left);
-    return [enemy(left+720,'novice'),enemy(right-330,'rider')];
+    return [enemy(left+720,'novice'),enemy(right-330,'fosoman')];
   },
-  // The cat sleeps until the priest is dead and has said his last words.
-  waiting:e=>e.kind==='rider'&&(farewell?.kind==='novice'||enemies.some(o=>o.kind==='novice')),
-  usable:()=>foes.rider?.trap.usable()?'Kar':'',use:()=>foes.rider?.trap.use(),
-  sky,floor,back(){back();foes.rider?.trap.back();},front(){front();foes.rider?.trap.front();}
+  // Fosóman naps until the priest is dead and has said his last words.
+  waiting:e=>e.kind==='fosoman'&&(farewell?.kind==='novice'||enemies.some(o=>o.kind==='novice')),
+  sky,floor,back,front
 };
 
 // The scenery is heavy, so it is painted once on the still empty frame and kept as pictures.
@@ -292,7 +290,7 @@ function back(){
   }
   if(on(1225,60)){barrel(1225,0,1.12);flatWheel(1225,-94,58,24,2,2.6);flatWheel(1226,-115,52,21,0,2.6);}
   if(on(1530,130)){
-    // The cat lives here.
+    // An old scratching post, and the bowl Fosóman drinks his milk from.
     at(1466,0);
     shape('M-36 0V-11H36V0Z','#4c3527',ink,3);box(-15,-160,30,150,ink);box(-12,-158,24,148,'#b59a6b');
     for(let i=0;i<19;i++)line(-12,-155+i*7.8,12,-151+i*7.8,'#6f5a3c',2);
@@ -302,7 +300,7 @@ function back(){
     for(const [x,y,d] of [[12,-108,1],[-12,-92,-1],[12,-76,1]])shape('M'+x+' '+y+'q'+(d*5)+' 8 '+(d*2)+' 20',null,'#d8bf8c',1.6);
     shape('M-34 -160Q0 -174 34 -160V-150H-34Z','#7b3434',ink,3);restore();
     shape('M1522 -24H1584L1596 0H1510Z','#a5342b',ink,3);at(1553,-24,1,.2);circle(0,0,31,'#5c1b1b',ink,5);circle(2,4,23,'#8a5a36');restore();
-    label('CICA',1553,-10,14,'#f7e6c0',1,'Arial');
+    label('TEJ',1553,-10,14,'#f7e6c0',1,'Arial');
     line(1606,-4,1628,-7,ivory,4);for(const [x,y] of [[1606,-6],[1607,-2],[1628,-9],[1629,-5]])circle(x,y,3.3,ivory);
   }
   if(on(1880,140)){
