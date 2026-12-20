@@ -582,12 +582,12 @@ function tickNovice(e,dt){
       e.range=Math.min(610,Math.abs(dx)+90);e.hit=false;next('wind',angry?.56:.78,'flame');
     }
   }else if(e.ai==='wind'&&e.timer<=0){
-    e.dir=Math.sign(dx)||e.dir;next('rush',1.5);
+    e.dir=Math.sign(dx)||e.dir;next('rush',1.15);
   }else if(e.ai==='rush'){
     e.vx=e.dir*(angry?545:450);
     e.x=clamp(e.x+e.vx*dt,gates[stage-1]+60,gates[stage]-60);e.walk+=dt*(angry?17:14);
     if(Math.random()<dt*38)burst(e.x+e.dir*40,e.y-122,Math.random()<.5?'#ff8a2e':'#ffd566',1,70);
-    if(dx*e.dir<-35||e.timer<=0)next('rest',.6);
+    if(dx*e.dir<-35||e.timer<=0)next('rest',.95);
     else if(dx*e.dir<118)next('swing',.34,'palm');
   }else if(e.ai==='swing'){
     e.vx=e.dir*130;e.x=clamp(e.x+e.vx*dt,gates[stage-1]+60,gates[stage]-60);
@@ -595,7 +595,7 @@ function tickNovice(e,dt){
       e.hit=true;const hp=hero.hp;damageHero(e,32);
       if(hero.hp<hp)burst(hero.x,hero.y-62,'#ff8a2e',34,230);
     }
-    if(e.ai==='swing'&&e.timer<=0)next('rest',angry?.72:1.05);
+    if(e.ai==='swing'&&e.timer<=0)next('rest',angry?.9:1.2);
   }else if(e.ai==='rest'&&e.timer<=0)e.ai='idle';
 }
 function releaseGas(e,second){
