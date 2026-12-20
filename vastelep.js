@@ -192,8 +192,8 @@ function knife(e,foe){
   shots.push({x:e.x+e.dir*46,y:ground-76,vx:e.dir*640,vy:0,life:1.7,age:0,knife:true,
     tick(s,dt){
       s.x+=s.vx*dt;s.y+=s.vy*dt;
-      if(foe===ally&&standing()&&Math.abs(ally.x-s.x)<30){hurtAlly(22);s.life=0;return;}
-      if(Math.abs(hero.x-s.x)<27&&s.y>hero.y-108&&s.y<hero.y){damageHero(s,21);if(!hero.dash){s.life=0;burst(s.x,s.y,'#dfe9ee',8);}}
+      if(foe===ally&&standing()&&Math.abs(ally.x-s.x)<30){hurtAlly(19.8);s.life=0;return;}
+      if(Math.abs(hero.x-s.x)<27&&s.y>hero.y-108&&s.y<hero.y){damageHero(s,18.9);if(!hero.dash){s.life=0;burst(s.x,s.y,'#dfe9ee',8);}}
     },
     draw(s){
       at(s.x,s.y,Math.sign(s.vx),1);ctx.rotate(s.age*21);
@@ -262,7 +262,7 @@ function strike(e,what){
   if(what==='taunt'){say(e,'Fuckoff ciga!');setAi(e,'taunt',1.5,'bark');return;}
   e.hit=false;e.range=what==='stab'?135:0;setAi(e,'wind',{stab:.56,nade:.78,lid:.85}[what]||.6,['stab','lid'].includes(what)?'warn':'pocket');
 }
-foes.chuvee={name:'CHUVEE',boss:true,hp:1350,scale:1.15,body:[40,148],sight:660,waits:true,steady:true,still:true,tune:'junk',fallTime:3,
+foes.chuvee={name:'CHUVEE',boss:true,hp:1215,scale:1.15,body:[40,148],sight:660,waits:true,steady:true,still:true,tune:'junk',fallTime:3,
   // Behind the lid only his back can be hurt.
   blocks(e,dir){
     if(!e.lid||dir===e.dir)return false;

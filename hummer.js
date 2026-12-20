@@ -31,6 +31,7 @@ const junk=[[700,240,'bin'],[760,500,'cone'],[730,530,'cone'],[420,470,'bin'],[6
 const flock=[[740,300],[560,1200],[1000,200],[1150,430],[1430,150],[1740,480],[980,930],[1150,1120],[1500,1010],[1710,1150]]
   .flatMap(([x,y])=>[[0,0],[54,20],[-32,48],[16,-52]].map(([a,b])=>[x+a,y+b]));
 const angry=[[1320,110],[1770,665],[1560,860],[1010,560]];
+const fieldGoal=40;
 let car,marks,stains,props,floats,corn,nitros,bar=0;
 // The farmer tells his story once in a run, not after every death.
 let told=null;
@@ -41,7 +42,7 @@ lands[land]={
   help:[['A  /  D','Kormány'],['↑  /  W','Gáz'],['↓  /  S','Fék és tolatás'],['Shift','Kézifék, csúszáshoz'],['Space','Duda: megdermednek tőle a varjak'],['E','Szerelés gyógyitalból']],
   touchHelp:[['Bal hüvelykujj oldalra','Kormány'],['Bal hüvelykujj lefelé','Fék és tolatás'],['Duda','Megdermednek a varjak'],['Kézifék nyomva tartva','Csúszás'],['Ital','Szerelés']],
   enter(){
-    car={a:0,vx:0,vy:0,steer:0,speed:0,slide:0,honk:-9,bump:0,chain:0,last:-9,beat:0,born:time,count:flock.length+angry.length,nitro:0,parked:0,clean:0,cx:640,cy:street,intro:told===hero?0:introTime};
+    car={a:0,vx:0,vy:0,steer:0,speed:0,slide:0,honk:-9,bump:0,chain:0,last:-9,beat:0,born:time,count:fieldGoal,hits:0,survivors:[],nitro:0,parked:0,clean:0,cx:640,cy:street,intro:told===hero?0:introTime};
     told=hero;
     marks=[];stains=[];floats=[];props=junk.map(([x,y,kind])=>({x,y,kind}));joint=null;
     nitros=bottles.map(([x,y])=>({x,y,wait:0}));
@@ -145,7 +146,7 @@ function steerCar(dt){
 // Where something is as seen from the car: ahead and to the right.
 function seen(o){const c=Math.cos(car.a),s=Math.sin(car.a),x=o.x-hero.x,y=o.y-hero.y;return [x*c+y*s,y*c-x*s];}
 function splat(e){
-  e.hp=0;kills++;hero.hp=Math.min(hero.max,hero.hp+hero.leech);
+  e.hp=0;kills++;car.hits++;hero.hp=Math.min(hero.max,hero.hp+hero.leech);
   car.chain=time-car.last<2.6?car.chain+1:1;car.last=time;
   stains.push({x:e.x,y:e.y,a:rand(0,6),s:rand(1,1.5)});
   burst(e.x,e.y,'#11131f',34,260);burst(e.x,e.y,'#a3202a',14,190);
@@ -196,7 +197,7 @@ function tickCrow(e,dt){
   pushOut(e,16);
 }
 function openStable(){
-  car.open=true;car.talk=0;car.count=36;
+  car.open=true;car.talk=0;car.count=36;car.hits=0;
   for(let col=0;col<12;col++)for(let row=-1;row<=1;row++){
     const x=2080+col*32;
     enemies.push(Object.assign(enemy(x,'varju'),{stabled:true,y:street+row*29+rand(-4,4),turnTo:rand(-3,3),z:0}));
@@ -228,6 +229,12 @@ function stableRun(dt){
   car.vx=car.speed;car.vy=0;
 }
 function tick(dt){
+  for(const bird of car.survivors){
+    bird.x+=Math.cos(bird.turnTo)*430*dt;
+    bird.y+=Math.sin(bird.turnTo)*430*dt;
+    bird.z+=90*dt;
+  }
+  if(car.survivors.length&&car.survivors[0].z>260)car.survivors=[];
   if(car.talk){car.talk-=dt;if(car.talk<=0)openStable();return;}
   if(car.intro>0){
     const t=introTime-car.intro,pass=at=>t<at&&t+dt>=at;
@@ -247,7 +254,20 @@ function tick(dt){
     }
   }
   if(cleared)park(dt);
-  for(const e of enemies){if(e.hp>0)tickCrow(e,dt);if(scene!=='play')return;}
+  for(const e of enemies){
+    if(e.hp>0)tickCrow(e,dt);
+    if(scene!=='play')return;
+    if(!car.open&&car.hits>=fieldGoal){
+      // The remaining birds fly away without granting kills or healing.
+      car.survivors=enemies.filter(o=>o.hp>0);
+      for(const bird of car.survivors){
+        bird.ai='flee';bird.z=10;
+        bird.turnTo=Math.atan2(bird.y-hero.y,bird.x-hero.x);
+      }
+      enemies=[];
+      break;
+    }
+  }
   for(const n of nitros){
     n.wait=Math.max(0,n.wait-dt);const [x,y]=seen(n);
     if(!n.wait&&Math.abs(x)<84&&Math.abs(y)<52){n.wait=nitroBack;car.nitro=nitroTime;shake=Math.max(shake,5);audio.fx('nitro');float(n.x,n.y-40,'NITRO!','#7fe3ff');burst(n.x,n.y,'#7fe3ff',26,260);}
@@ -515,6 +535,7 @@ function town(){
   if(time-car.honk<.5){const k=(time-car.honk)*2;ctx.globalAlpha=1-k;for(let i=0;i<3;i++)circle(hero.x,hero.y,330*Math.max(0,k-i*.12),null,'#ffe08a',5);ctx.globalAlpha=1;}
   hummer();
   for(const e of enemies)if(e.z&&near(e))topCrow(e);
+  for(const e of car.survivors)if(near(e))topCrow(e);
   save();ctx.globalCompositeOperation='screen';for(const [x,y] of lamps)if(near({x,y}))glow(x,y,170,'#ffb45a38');restore();
   for(const [x,y] of lamps)if(near({x,y})){const [a,b]=up(x,y,.16);line(x,y,a,b,ink,6);line(x,y,a,b,'#5d666e',3);circle(a,b,7,'#ffe3a0',ink,2);}
   const far=b=>Math.hypot(b.x+b.w/2-car.cx,b.y+b.h/2-car.cy);
@@ -544,7 +565,7 @@ function dashboard(){
   if(car.open&&!cleared)label(car.launch?'ISTÁLLÓ':'Hajts a keleti földúton a nitrós rámpára!  →',640,125,21,gold,1,'Arial');
   const big=touch.on?1.25:1,top=touch.on?176:146;
   at(1238,110,big);box(-214,0,222,58,'#04070cc0');box(-214,0,222,3,gold);
-  label('VARJÚ',-198,30,18,gold,2,'Arial','left');label((car.count-enemies.length)+' / '+car.count,-6,30,27,ivory,1,'"Arial Black",Arial','right');restore();
+  label('VARJÚ',-198,30,18,gold,2,'Arial','left');label(car.hits+' / '+car.count,-6,30,27,ivory,1,'"Arial Black",Arial','right');restore();
   at(62,top,big);box(-32,0,308,52,'#04070cc0');box(-32,0,4,52,'#39e18c');
   label('HOLLÓ FM  96.6',-16,15,13,'#39e18c',2,'Arial','left');label('♪ '+lyrics[bar],-16,36,14.5,ivory,0,'Arial','left');
   for(let i=0;i<9;i++){const h=4+9*Math.abs(sin(time*(5+i%3*2)+i*1.7));box(204+i*7,20-h,4,h,'#39e18c');}
@@ -567,7 +588,7 @@ function dashboard(){
       label(hero.x>1860?'Tolass ki az istállóból!  ←':'Állj be az iskola parkolójába, a zölden villogó helyre!',640,600,touch.on?25:22,'#b6ffd0',1);
       if(car.parked){box(560,622,160,10,'#07120bd0');box(562,624,156*clamp(car.parked/parkTime,0,1),6,'#39e18c');}
     }
-  }else if(!car.open&&time-car.born<6)label('Üsd el a varjakat a kukoricásban! A vörös szemű visszatámad, a kék palack nitro.',640,600,touch.on?25:22,ivory,1);
+  }else if(!car.open&&time-car.born<6)label('Üss el 40 varjút a kukoricásban! A vörös szemű visszatámad, a kék palack nitro.',640,600,touch.on?25:22,ivory,1);
 }
 
 // --- The story: the farmer, his corn and his car, seen from the side ---
