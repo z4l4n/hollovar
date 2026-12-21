@@ -39,7 +39,7 @@ let trainDist=0,clouds=[];
 let fallen=[];
 const weapons=[
   {id:'sword',name:'KARD',hint:'Kiegyensúlyozott',power:28,cost:18,duration:.34,delay:.4,reach:142,push:17},
-  {id:'fist',name:'BOXER',hint:'Pörgős, pengés ütések',power:13,cost:8.5,duration:.16,delay:.16,reach:82,push:12},
+  {id:'fist',name:'BOXER',hint:'Pörgős, pengés ütések',power:13,cost:7,duration:.16,delay:.16,reach:92,push:12},
   {id:'axe',name:'BALTA',hint:'Lassú, széles csapás',power:42,cost:27,duration:.51,delay:.62,reach:179,push:28}
 ];
 let weapon=weapons[0];
@@ -116,6 +116,7 @@ const doorstep=()=>stage?gates[stage-1]+54:438;
 function retry(){
   const x=doorstep();
   wipe();build();
+  hero.phoenix=hero.blessings.includes('phoenix');
   Object.assign(hero,{x,y:stage?ground:plank,dash:0,vx:0,vy:0,dir:1,grounded:true,coyote:.1,lastSafe:x});
   rest();
   if(stage&&!lands[stage]?.drive){camX=clamp(hero.x-460,0,gates[stage]-925);camY=ground-528;}
@@ -729,7 +730,7 @@ function drive(dt){
   if(scene!=='play')return;
   enemies=enemies.filter(e=>e.hp>0);
   if(!cleared&&!enemies.length&&!lands[stage].nextWave?.()){cleared=true;audio.fx('gate');}
-  if(cleared&&lands[stage].parked&&(gateTime+=dt)>2)offerGifts();
+  if(cleared&&lands[stage].parked&&(gateTime+=dt)>2)(lands[stage].after||offerGifts)();
 }
 function tick(dt){
   // Keep the hero, input buffer and camera on the real clock.

@@ -1,5 +1,6 @@
 // Stage 5: Crow Town, seen from above. An old farmer lends the hero his yellow Hummer, the radio raps,
 // and once every crow has been run over, the car has to be parked in front of the school.
+// Then the farmer turns on the witness with his scythe, seen from the side, until a crow runs him over in his own car.
 (()=>{
 const land=4,size=[1860,1300],road='#23262c',topSpeed=470;
 // Everything that stops a car: x, y, width, height, how tall it is, its colour and what its roof says.
@@ -35,15 +36,23 @@ const fieldGoal=35;
 let car,marks,stains,props,floats,corn,nitros,bar=0;
 // The farmer tells his story once in a run, not after every death.
 let told=null;
+// Once the car is parked the stage is a side-view fight. A death in it starts again at the fight.
+let duel=false,witness=null;
 
+const driveKeys='A D   Kormány     ↑   Gáz     ↓   Fék, tolatás     SHIFT   Kézifék     SPACE   Duda     E   Szerelés';
+const touchRows=[['Bal hüvelykujj oldalra','Kormány'],['Bal hüvelykujj lefelé','Fék és tolatás'],['Duda','Megdermednek a varjak'],['Kézifék nyomva tartva','Csúszás'],['Ital','Szerelés']];
 lands[land]={
-  drive:true,rain:false,tune:'gazda',size,solids,get car(){return car;},get quiet(){return car.intro>0;},get parked(){return car.parked>=parkTime;},bay,
-  controls:'A D   Kormány     ↑   Gáz     ↓   Fék, tolatás     SHIFT   Kézifék     SPACE   Duda     E   Szerelés',
+  get drive(){return !duel;},rain:false,tune:'gazda',size,solids,get car(){return car;},get quiet(){return car.intro>0;},get parked(){return car.parked>=parkTime;},bay,
+  get controls(){return duel?null:driveKeys;},
+  get touchHelp(){return duel?null:touchRows;},
+  after(){enemies=startDuel();},
+  floor(){duelFloor();},back(){duelBack();},
   help:[['A  /  D','Kormány'],['↑  /  W','Gáz'],['↓  /  S','Fék és tolatás'],['Shift','Kézifék, csúszáshoz'],['Space','Duda: megdermednek tőle a varjak'],['E','Szerelés gyógyitalból']],
-  touchHelp:[['Bal hüvelykujj oldalra','Kormány'],['Bal hüvelykujj lefelé','Fék és tolatás'],['Duda','Megdermednek a varjak'],['Kézifék nyomva tartva','Csúszás'],['Ital','Szerelés']],
   enter(){
     car={a:0,vx:0,vy:0,steer:0,speed:0,slide:0,honk:-9,bump:0,chain:0,last:-9,beat:0,born:time,count:fieldGoal,hits:0,survivors:[],nitro:0,parked:0,clean:0,cx:640,cy:street,intro:told===hero?0:introTime};
-    told=hero;
+    told=hero;joint=null;
+    if(witness===hero)return startDuel();
+    duel=false;
     marks=[];stains=[];floats=[];props=junk.map(([x,y,kind])=>({x,y,kind}));joint=null;
     nitros=bottles.map(([x,y])=>({x,y,wait:0}));
     corn=[];for(const f of fields)for(let y=f.y+18;y<f.y+f.h;y+=32)for(let x=f.x+14;x<f.x+f.w-8;x+=34)if(!inYard(x,y))corn.push({x:x+rand(0,11),y:y+rand(0,9),kind:corn.length%cornKinds});
@@ -58,7 +67,7 @@ lands[land]={
     }
     return true;
   },
-  tick,press,draw(){if(car.intro>0)story();else town();},hud:dashboard
+  tick:dt=>duel||tick(dt),press,draw(){if(car.intro>0)story();else town();},hud:dashboard
 };
 foes.varju={hp:1,body:[16,30],tick(){},draw(){}};
 
@@ -687,6 +696,145 @@ function mask(){
   for(const x of [465,815]){const g=c.createRadialGradient(x,350,280,x,350,322);g.addColorStop(0,'#000');g.addColorStop(1,'transparent');c.fillStyle=g;c.beginPath();c.arc(x,350,322,0,7);c.fill();}
 }
 
+// --- The farmer's revenge: a side-view fight in front of the school ---
+const threat='Köszönöm a segítséget, de most akkor megöllek, mert te vagy a szemtanú. Én nem fizetek az állatvédőknek miattad, te gyíkarcú!';
+const wreckTime=3.4,hitShare=.4,runFrom=1000;
+function startDuel(){
+  duel=true;witness=hero;cleared=false;gateTime=0;shots=[];clouds=[];joint=null;
+  const left=gates[land-1],x=left+260;
+  Object.assign(hero,{x,y:ground,vx:0,vy:0,dir:1,grounded:true,coyote:.1,dash:0,cut:0,heal:0,parry:0,stun:0,lastSafe:x});
+  camX=clamp(x-460,0,gates[land]-925);camY=ground-528;
+  const e=enemy(left+720,'gazda');e.home=e.x;e.id=0;e.dir=-1;
+  return [e];
+}
+function duelFloor(){
+  const l=camX-60,w=W+120;
+  box(l,ground,w,400,vertical(ground,320,'#3b2d1d','#120d08'));
+  line(l,ground,l+w,ground,ink,4);
+  for(let x=Math.floor(l/70)*70;x<l+w;x+=70)line(x+randomAt(x)*30,ground+14+randomAt(x+3)*30,x+randomAt(x)*30+24,ground+16+randomAt(x+3)*30,'#5a4630',2);
+}
+function duelBack(){
+  const x0=Math.floor((camX-80)/39)*39;
+  cornRow(x0,camX+W+80,ground-60,1.05,9);
+  cornRow(x0+18,camX+W+80,ground-4,1.3,4);
+}
+// The farmer with his scythe. A low sweep to jump, an overhead chop to roll from, and below half health a whirl.
+foes.gazda={name:'KASZÁS TATA',boss:true,hp:330,scale:1.25,body:[34,150],sight:900,still:true,steady:true,tune:'gazda',fallTime:wreckTime,
+  blocks:(e,dir)=>e.ai==='talk'&&shield(e,dir),
+  tick(e,dt){
+    const dist=Math.abs(hero.x-e.x),mad=e.hp<e.max/2;
+    if(!e.started){e.started=true;faceHero(e);say(e,threat,5.4);setAi(e,'talk',5.6,'threat');return;}
+    if(e.ai==='talk'){faceHero(e);if(e.timer<=0)setAi(e,'idle',0);return;}
+    if(!e.mad&&mad&&['idle','rest'].includes(e.ai)){e.mad=true;faceHero(e);say(e,'Na megállj, te gyík!',1.6);setAi(e,'whet',1.1,'whet');return;}
+    if(e.ai==='whet'){
+      if(Math.random()<dt*20)burst(e.x+e.dir*30,e.y-210,'#ffe6a0',2,120);
+      if(e.timer<=0)setAi(e,'idle',0);
+    }else if(e.ai==='idle'){
+      faceHero(e);
+      if(dist>(e.mad?240:180)){roam(e,e.dir*(e.mad?165:130),dt);e.walk+=dt*7;return;}
+      const moves=e.mad?['sweep','chop','whirl']:['sweep','chop'];
+      e.n=(e.n||0)+1;e.move=moves[e.n%moves.length];e.hit=false;e.slammed=false;
+      const [wind,range]={sweep:[.66,205],chop:[.86,180],whirl:[.9,260]}[e.move];
+      e.range=range;setAi(e,'wind',wind,'warn');
+    }else if(e.ai==='wind'){
+      if(e.timer>.2)faceHero(e);
+      if(e.timer<=0)setAi(e,'swing',e.move==='whirl'?1.3:e.move==='chop'?.26:.3,e.move==='chop'?'heavy':'scythe');
+    }else if(e.ai==='swing'){
+      if(e.move==='whirl'){
+        roam(e,e.dir*240,dt);e.walk+=dt*10;
+        if((e.spin=(e.spin||0)+dt)>.38){e.spin=0;e.hit=false;audio.fx('scythe');}
+        if(!e.hit&&dist<115&&ground-hero.y<110){e.hit=true;damageHero(e,15);}
+      }else{
+        if(e.move==='chop'&&!e.slammed){e.slammed=true;shake=8;burst(e.x+e.dir*165,ground-6,'#8a6a3e',18,170);}
+        if(!e.hit&&inReach(e,e.move==='chop'?180:205,e.move==='sweep'?62:150)){e.hit=true;damageHero(e,e.move==='chop'?28:21);}
+      }
+      if(e.ai==='swing'&&e.timer<=0)setAi(e,'rest',e.mad?.6:.85);
+    }else if(e.ai==='rest'&&e.timer<=0)setAi(e,'idle',0);
+  },
+  head:e=>[e.dir*8,-222],
+  onFall:runOver,
+  draw:gazda,
+  drawFall(e,f){
+    const t=f*wreckTime,hit=wreckTime*hitShare;
+    if(t<hit){at(e.x,e.y,e.dir,1);ctx.rotate(.06*sin(time*9));gazda({...e,ai:'daze',vx:0});restore();return;}
+    const k=t-hit;
+    at(e.x+560*k,ground-(760*k-520*k*k),e.dir,1);ctx.globalAlpha=clamp((wreckTime-hit-k)*3,0,1);ctx.rotate(-9*k);
+    ctx.translate(0,90);gazda({...e,ai:'daze',vx:0});restore();
+  }
+};
+// A crow took the yellow Hummer from the car park. It comes in from the left and does not brake.
+function runOver(e){
+  const body=fallen.at(-1),x=e.x,from=x-runFrom,speed=runFrom/(wreckTime*hitShare);
+  if(body)say(body,'Mi a...? A Hummerem!',1.3);
+  audio.fx('nitro');
+  shots.push({x:from,age:0,life:wreckTime,
+    tick(s,dt){
+      s.x=from+speed*s.age;
+      if(Math.random()<dt*30)burst(s.x-150,ground-10,'#8a6a3e',2,120);
+      if(!s.honked&&s.age>.5){s.honked=true;audio.fx('horn');}
+      if(!s.bang&&s.x>=x-120){s.bang=true;shake=14;audio.fx('crash');audio.fx('caw');burst(x,ground-110,'#d99a78',20,260);burst(x,ground-110,'#4a74a8',20,260);}
+    },
+    draw(s){
+      parkedHummer(s.x,ground-6);
+      at(s.x,ground-6,1.2);ctx.beginPath();ctx.rect(-110,-104,150,30);ctx.clip();at(-44,-62,.8);crowBody();restore();restore();
+      at(s.x,ground-6,1.2);for(let i=0;i<4;i++)line(-150-i*30,-40-i*14,-190-i*40,-40-i*14,'#ffffff40',3);restore();
+    }});
+}
+// Hat, moustache, blue work coat, gumboots and a scythe. Everything faces right, the caller mirrors.
+function gazda(e){
+  const ai=e.ai,k=progress(e),ease=smooth,h=ai==='wind'?k:0;
+  const walking=ai==='idle'&&Math.abs(e.vx)>10||ai==='swing'&&e.move==='whirl',step=walking?sin(e.walk):0;
+  at(0,0);groundShadow(56);restore();
+  at(0,0,1.25);
+  // The blade sweeps through the stubble: nothing shows below the ground.
+  if(ai!=='daze'){ctx.beginPath();ctx.rect(-400,-600,800,601);ctx.clip();}
+  for(const i of [-1,1]){
+    const s=i*step*10;
+    limb([[i*8,-52],[i*10+s,-28],[i*11+s*1.4,-12]],15,'#3d3a36');
+    shape('M'+(i*11+s*1.4-8)+' -22H'+(i*11+s*1.4+8)+'L'+(i*11+s*1.4+9)+' -6L'+(i*11+s*1.4+18)+' 0H'+(i*11+s*1.4-9)+'Z','#1f2a22',ink,2);
+  }
+  // Where the hands hold the shaft, and where it points. 0 is forward, negative turns it up.
+  // The sweep is flat, along the ground: the shaft turns from behind him to the front, seen edge-on halfway.
+  let pivot=[20,-30],a=-1.75,lean=0,flat=1;
+  if(e.move==='sweep'&&ai==='wind'){pivot=[mix(20,14,h),mix(-30,-34,h)];a=mix(-1.75,-2.84,h);lean=-.1*h;}
+  else if(e.move==='sweep'&&ai==='swing'){pivot=[18,-34];a=.3;flat=mix(-1,1,ease(k));lean=.16;}
+  else if(e.move==='chop'&&ai==='wind'){pivot=[mix(20,4,h),mix(-30,-74,h)];a=mix(-1.75,-2.5,h);lean=-.16*h;}
+  else if(e.move==='chop'&&ai==='swing'){pivot=[mix(4,32,ease(k)),mix(-74,-22,ease(k))];a=mix(-2.5,.6,ease(k));lean=.26*ease(k);}
+  else if(e.move==='whirl'&&ai==='wind'){pivot=[mix(20,10,h),-26];a=mix(-1.75,-3,h);lean=-.12*h;}
+  else if(e.move==='whirl'&&ai==='swing'){pivot=[18,-26];a=time*20;}
+  else if(ai==='whet'){pivot=[4,-24];a=-1.57;}
+  else if(ai==='daze'){pivot=[30,-60];a=-.6;lean=-.1;}
+  at(0,-52);ctx.rotate(lean);
+  const grip=[pivot[0]+cos(a)*36*flat,pivot[1]+sin(a)*36],elbow=(s,hd)=>[(s[0]+hd[0])/2,(s[1]+hd[1])/2+10];
+  limb([[-14,-46],elbow([-14,-46],grip),grip],12,'#2c4a72');
+  shape('M-19 -52Q-28 -22 -23 18Q0 24 25 18Q28 -24 17 -52Q0 -58 -19 -52Z',vertical(-54,74,'#4a74a8','#34567f','#233c5c'),ink,2.6);line(3,-48,4,18,'#1b2e48',2);for(let i=0;i<4;i++)circle(8,-36+i*14,2,'#c8d3de');
+  shape('M-9 -56L2 -42L12 -56Z','#b9463c',ink,1.6);
+  at(2,-72);
+  const jaw=ai==='talk'||ai==='whet'&&k<.5?4*Math.abs(sin(time*15)):ai==='daze'?5:0;
+  shape('M-17 -8Q-17 -22 2 -22Q19 -21 19 -5L25 2L19 5Q18 '+(17+jaw)+' 5 '+(18+jaw)+'Q-12 17 -16 5Z','#d99a78',ink,2.4);
+  circle(-10,2,4.4,'#d99a78','#9c5f43',1.5);circle(22,1,4.4,'#d87058');
+  for(const x of [7,16])circle(x,-5,2.2,e.mad?'#b3262e':ink);
+  if(ai==='daze'){line(1,-14,10,-12,'#dcdcd4',3.6);line(13,-12,21,-14,'#dcdcd4',3.6);}
+  else{line(1,-14,10,-8,'#dcdcd4',3.6);line(13,-8,21,-14,'#dcdcd4',3.6);}
+  if(jaw)shape('M6 11h12v'+jaw+'h-12Z','#4b1010');
+  shape('M0 10Q10 1 25 9Q18 14 12 11Q6 15 0 10Z','#e6e6de',ink,1.6);
+  shape('M-27 -15Q0 -23 30 -14L27 -19Q16 -22 15 -24Q12 -38 1 -37Q-13 -37 -15 -23Q-19 -19 -25 -19Z','#4c3b28',ink,2.4);line(-15,-23,15,-23,'#8a2d28',4);
+  restore();
+  if(ai==='swing'&&e.move==='sweep'){ctx.globalAlpha=.3;oval(pivot[0]+10,pivot[1]+44,150,20,0,null,'#e8eef2',10);ctx.globalAlpha=1;}
+  if(ai==='swing'&&e.move==='whirl'){ctx.globalAlpha=.25;ctx.beginPath();ctx.arc(...pivot,130,a-2,a);ctx.strokeStyle='#e8eef2';ctx.lineWidth=16;ctx.stroke();ctx.globalAlpha=1;}
+  scythe(...pivot,a,flat);
+  limb([[14,-46],elbow([14,-46],pivot),pivot],12.5,'#3a6090');circle(...pivot,6.4,'#d99a78',ink,2);circle(...grip,6,'#d99a78',ink,2);
+  if(ai==='whet'){const y=-150+20*sin(time*18);circle(18,y,6.4,'#d99a78',ink,2);box(20,y-4,14,8,'#8d8f86');}
+  restore();restore();
+}
+function scythe(x,y,a,flat=1){
+  at(x,y,flat,1);ctx.rotate(a);
+  line(-34,0,112,0,ink,9);line(-34,0,112,0,'#8a5a30',5);line(30,-1,30,1,ink,12);line(30,0,30,0,'#6b4220',8);
+  shape('M106 -4Q134 -8 156 14Q166 34 158 56Q150 32 128 16Q118 10 106 6Z',vertical(-8,64,'#eef3f5','#aab4ba','#6d777e'),ink,2);
+  shape('M112 -1Q136 -2 154 18',null,'#ffffffb0',1.6);
+  restore();
+}
+
 // Formants of the vowels, enough for a robot to rap.
 const voices={a:[620,1050],'á':[800,1350],e:[580,1750],'é':[400,2150],i:[300,2250],'í':[300,2300],o:[460,850],'ó':[420,780],'ö':[420,1500],'ő':[390,1500],u:[320,760],'ú':[300,700],'ü':[300,1750],'ű':[300,1780]};
 const flow=lyrics.map(text=>{
@@ -715,6 +863,9 @@ audio.extend(({noise,note,bell,out,context})=>{
     crash(t){noise(700,'lowpass',.8,.35,.002,t);noise(3000,'bandpass',.3,.25,.002,t);for(const f of [310,470,720])note(f,.09,.4,.002,t,'triangle',f*.8);},
     wrench(t){for(let i=0;i<4;i++)note(1300+i%2*300,.1,.08,.002,t+i*.11,'triangle');bell(392,.07,t+.45);},
     keys(t){for(let i=0;i<6;i++)note(2100+i%3*420,.07,.09,.002,t+i*.07,'triangle');},
+    threat(t){[...threat.toLowerCase()].filter(c=>voices[c]).forEach((v,i)=>speak(v,t+.05+i*.088,i%4===0,i%7===6,.8+.14*Math.sin(i*1.3),1));},
+    scythe(t){noise(2200,'bandpass',.5,.24,.05,t);note(1400,.04,.2,.02,t,'sine',700);},
+    whet(t){for(let i=0;i<4;i++)noise(5200,'bandpass',.35,.14,.01,t+i*.22);},
     oldman(t){[...words.toLowerCase()].filter(c=>voices[c]).forEach((v,i)=>speak(v,t+.1+i*.15,i%5===0,i%9===8,.86+.12*Math.sin(i*1.7),.9));}
   },tunes:{gazda:{step:60/94/4,steps:128,play(n,t){
     // A slow swaying beat, a sliding bass, a whining lead, and the rapper over it. During the story only the beat.

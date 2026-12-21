@@ -1,13 +1,18 @@
 // The cellar boss: Fosóman. Before every wave he eats a peach and drinks a glass of milk,
-// then turns his back on the hero and floods the floor.
+// then turns his back on the hero and floods the floor. From half health he fills a bedsheet instead,
+// spins it into a rotor, sprays the floor from the air and fires a rocket at the hero.
 (()=>{
 const u=progress,ease=smooth;
-const lines={hello:'Fosóman vagyok! De előbb uzsi.',peach:'Barack!',milk:'Meg egy kis tej...',aim:'Vigyázz, jön!',big:'Dupla adag!',relief:'Ahh, ez jólesett.'};
+const oval=(x,y,rx,ry,turn,c,stroke,w=1)=>{ctx.beginPath();ctx.ellipse(x,y,rx,ry,turn,0,7);if(c){ctx.fillStyle=c;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke();}};
+const lines={hello:'Fosóman vagyok! De előbb uzsi.',peach:'Barack!',milk:'Meg egy kis tej...',aim:'Vigyázz, jön!',big:'Na most jön a lepedő!',dump:'Uhh... ez jó nagy lesz.',lift:'Felszállás!',lock:'Target locked and ready for execution',relief:'Ahh, ez jólesett.'};
+const lift=190,flightTime=3.4;
 foes.fosoman={name:'FOSÓMAN',boss:true,hp:520,scale:1.12,body:[46,150],sight:760,waits:true,steady:true,still:true,tune:'chase',fallTime:1.5,
   tick(e,dt){
-    const dx=hero.x-e.x,dist=Math.abs(dx);
+    const dx=hero.x-e.x,dist=Math.abs(dx);e.dt=dt;
     if(!e.started){e.started=true;e.n=0;faceHero(e);say(e,lines.hello,2);snack(e,2.4);return;}
-    if(!e.big&&e.hp<=e.max*.5&&['idle','rest','relief'].includes(e.ai)){e.big=true;faceHero(e);say(e,lines.big,1.4);snack(e,1.5);return;}
+    if(!e.big&&e.hp<=e.max*.5&&['idle','rest','relief'].includes(e.ai)){e.big=true;faceHero(e);say(e,lines.big,1.4);sheet(e);return;}
+    if(e.big)chopper(e,dt);
+    if(chopping(e))return;
     if(e.ai==='snack'){
       if(!e.drank&&u(e)>.5){e.drank=true;say(e,lines.milk,1.2);audio.fx('gulp');}
       if(e.timer<=0){e.dir=-(Math.sign(dx)||1);say(e,lines.aim,1);setAi(e,'aim',e.big?.6:.85,'rumble');}
@@ -22,7 +27,7 @@ foes.fosoman={name:'FOSÓMAN',boss:true,hp:520,scale:1.12,body:[46,150],sight:76
       faceHero(e);
       e.hunt=(e.hunt||0)+dt;
       // Two bumps, then the next snack. Somebody who keeps away gets the snack at once.
-      if(e.n>=2||e.hunt>1.8&&dist>260){e.n=0;e.hunt=0;snack(e,e.big?1.5:2);return;}
+      if(e.n>=2||e.hunt>1.8&&dist>260){e.n=0;e.hunt=0;if(e.big)sheet(e);else snack(e,2);return;}
       if(dist>105){roam(e,e.dir*(e.big?170:140),dt);e.walk+=dt*8;return;}
       e.hunt=0;e.hit=false;e.n++;setAi(e,'wind',e.big?.42:.52,'warn');
     }else if(e.ai==='wind'){
@@ -37,6 +42,75 @@ foes.fosoman={name:'FOSÓMAN',boss:true,hp:520,scale:1.12,body:[46,150],sight:76
   head:e=>[e.dir*4,-176],
   draw:fosoman,drawFall:(e,f)=>topple(e,f,fosoman)
 };
+// Phase two, one round: sheet, dump, spin up, spray from the air, lock on, rocket, land.
+const flights=['spin','heli','lock','fire','land'];
+function sheet(e){e.lift=0;setAi(e,'sheet',1.2,'rustle');}
+function chopper(e,dt){
+  if(flights.includes(e.ai)&&time-(e.chopped||0)>.42){e.chopped=time;audio.fx('chop');}
+}
+function chopping(e){
+  const k=u(e);
+  if(e.ai==='sheet'){if(e.timer<=0){say(e,lines.dump,1.2);setAi(e,'dump',1.2,'splat');}}
+  else if(e.ai==='dump'){if(e.timer<=0){say(e,lines.lift,1);setAi(e,'spin',1.1);}}
+  else if(e.ai==='spin'){e.lift=lift*ease(k);if(e.timer<=0)setAi(e,'heli',flightTime);}
+  else if(e.ai==='heli'){
+    faceHero(e);
+    // Hovers a little to the side, so the rocket comes at an angle.
+    const spot=clamp(hero.x+(Math.sign(e.x-hero.x)||1)*170,gates[stage-1]+80,gates[stage]-80),dx=spot-e.x;
+    if(Math.abs(dx)>20)e.x+=Math.sign(dx)*Math.min(160*e.dt,Math.abs(dx));
+    if(e.timer<=0){e.mark=hero.x;setAi(e,'lock',1.3,'radio');radioVoice();crosshair(e);}
+  }else if(e.ai==='lock'){
+    faceHero(e);
+    if(e.timer>.45)e.mark=mix(e.mark,hero.x,1-Math.exp(-9*e.dt));
+    if(e.timer<=0){rocket(e);setAi(e,'fire',.6);}
+  }else if(e.ai==='fire'){if(e.timer<=0)setAi(e,'land',.9);}
+  else if(e.ai==='land'){e.lift=lift*(1-ease(k));if(e.timer<=0){e.lift=0;setAi(e,'rest',1.5);}}
+  else return false;
+  if(['spin','heli','lock'].includes(e.ai))fling(e,e.ai==='spin'?k:1);
+  if(e.lift>20)e.walk+=e.dt*9;
+  e.y=ground-(e.lift||0);
+  return true;
+}
+// Lumps thrown off the spinning sheet, to both sides.
+function fling(e,share){
+  if((e.flung=(e.flung||0)+e.dt*8*share)<1)return;
+  e.flung--;
+  const side=(e.side=-(e.side||1)),hub=e.y-222;
+  shots.push({x:e.x+side*rand(40,110),y:hub,vx:side*rand(90,380),vy:rand(-260,-40),age:0,life:3,lump:true,
+    tick(s,dt){
+      if(s.down)return;
+      s.vy+=900*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;
+      if(!s.hit&&Math.abs(hero.x-s.x)<26&&Math.abs(hero.y-50-s.y)<50){s.hit=true;s.life=0;damageHero(s,9);burst(s.x,s.y,'#6b4319',10,140);return;}
+      if(s.y>=ground-4){s.y=ground-4;s.down=true;s.life=Math.min(s.life,.9);burst(s.x,ground-4,'#6b4319',6,110);}
+    },
+    draw:drawLump});
+}
+function crosshair(e){shots.push({age:0,life:9,boss:e,mark:true,born:time,tick(s){if(s.boss.ai!=='lock'&&s.boss.ai!=='fire'||s.boss.hp<=0)s.life=0;},draw:drawMark});}
+// Leaves from the hip, lands where the mark stood when it locked.
+function rocket(e){
+  const x0=e.x+e.dir*36,y0=e.y-70,travel=.55;
+  audio.fx('launch');
+  shots.push({x:x0,y:y0,x0,y0,to:e.mark,age:0,life:travel+.5,travel,rocket:true,
+    tick(s){
+      const k=Math.min(1,s.age/s.travel);
+      s.x=mix(s.x0,s.to,k);s.y=mix(s.y0,ground-6,k*k);
+      if(k<1){if(Math.random()<.6)burst(s.x,s.y,'#ffb04a',1,60);return;}
+      if(s.boom)return;
+      s.boom=true;shake=13;audio.fx('boom');
+      for(const s2 of shots)if(s2.mark)s2.life=0;
+      burst(s.to,ground-20,'#ff9a3a',26,300);burst(s.to,ground-20,'#6b4319',30,320);
+      if(Math.abs(hero.x-s.to)<95&&ground-hero.y<90)damageHero(s,26);
+    },
+    draw:drawRocket});
+}
+function radioVoice(){
+  const talk=globalThis.speechSynthesis;
+  if(!talk||audio.muted||typeof SpeechSynthesisUtterance==='undefined')return;
+  const v=new SpeechSynthesisUtterance(lines.lock),all=talk.getVoices().filter(x=>/^en/i.test(x.lang));
+  v.voice=all.find(x=>/en-US/i.test(x.lang)&&/male|david|guy|mark|fred/i.test(x.name))||all.find(x=>/en-US/i.test(x.lang))||all[0]||null;
+  v.lang='en-US';v.rate=1.05;v.pitch=.45;v.volume=1;
+  talk.cancel();setTimeout(()=>talk.speak(v),180);
+}
 function snack(e,length){e.drank=false;say(e,lines.peach,1.1);setAi(e,'snack',length,'chomp');}
 // A brown wave rolls away from his back and leaves a wide puddle behind that still stings.
 function blast(e){
@@ -73,10 +147,12 @@ function face(e,{chew,open,squeeze}){
 // A round superhero in yellow tights with the brown trunks over them, a red cape and an F on the chest.
 function fosoman(e){
   const ai=e.ai,k=u(e),run=ai==='idle'&&Math.abs(e.vx)>20,bob=run?3*Math.abs(sin(e.walk)):1.4*sin(time*3);
-  const bend=ai==='aim'?ease(k):ai==='blast'?1:ai==='relief'?1-ease(clamp(k*2,0,1)):0;
-  at(0,0);groundShadow(66);restore();
+  const fly=flights.includes(ai),lifted=e.lift||0;
+  const bend=ai==='aim'||ai==='dump'?ease(k):ai==='blast'?1:ai==='relief'?1-ease(clamp(k*2,0,1)):0;
+  at(0,lifted);groundShadow(Math.max(26,66-lifted*.2));restore();
+  if(ai==='sheet'||ai==='dump')bedsheet(ai==='sheet'?ease(k):1,ai==='dump'?k:0);
   save();ctx.scale(1.08,1.08);
-  legs(e,-54,18,suitDark,'#3a2614',run?24:0,15+6*bend);
+  legs(e,-54,18,suitDark,'#3a2614',run?24:fly&&lifted>20?10:0,15+6*bend);
   at(0,-54-bob);
   // The cape flutters behind, and hangs aside while he bends over.
   const flap=sin(time*5)*6+(run?10:0);
@@ -91,8 +167,10 @@ function fosoman(e){
   ctx.globalAlpha=1;
   // Arms and what is in the hands.
   const snackArm=ai==='snack',drinking=snackArm&&k>.5,eat=snackArm&&!drinking;
-  const near=bend>.3?[[18,-62],[30,-30],[34,-4]]:snackArm?[[18,-64],[34,-50],[26,-84]]:ai==='swing'?[[18,-64],[40,-60],[58,-58]]:ai==='wind'?[[18,-64],[4,-44],[-6,-30]]:[[18,-64],[30,-40],[28,-18]];
-  limb([[-10,-64],[-18,-40],[-12,-20]],14,suitDark);
+  const aiming=ai==='lock'||ai==='fire';
+  const near=fly?aiming?[[18,-62],[36,-48],[50,-36]]:[[18,-64],[34,-46],[42,-28]]:bend>.3?[[18,-62],[30,-30],[34,-4]]:snackArm?[[18,-64],[34,-50],[26,-84]]:ai==='swing'?[[18,-64],[40,-60],[58,-58]]:ai==='wind'?[[18,-64],[4,-44],[-6,-30]]:[[18,-64],[30,-40],[28,-18]];
+  limb(fly?[[-10,-64],[-14,-100],[-6,-138]]:[[-10,-64],[-18,-40],[-12,-20]],14,suitDark);
+  if(fly)circle(-6,-138,7,skin,ink,2);
   limb(near,14,suit);
   circle(...near[2],7,skin,ink,2);
   if(eat)peach(near[2][0]+4,near[2][1]-4,1-.4*clamp((k-.2)*3,0,1));
@@ -100,7 +178,65 @@ function fosoman(e){
   at(4+8*bend,-98+6*bend);ctx.rotate(bend*.4);
   face(e,{chew:eat?Math.abs(sin(time*14)):0,open:ai==='swing'||ai==='aim'||ai==='rest'&&k<.3,squeeze:ai==='blast'||ai==='relief'});
   restore();
+  if(aiming)launcher(...near[2],Math.atan2(lifted+40,Math.abs((e.mark??hero.x)-e.x)+1));
+  if(fly)rotor(-6,-150,ai==='spin'?mix(30,128,ease(k)):ai==='land'?mix(128,60,ease(k)):128);
   restore();restore();
+}
+// The bedsheet spread behind him, and what lands on it.
+function bedsheet(spread,pile){
+  const l=-40-150*spread;
+  shape('M-36 0L'+l+' 0L'+(l+8)+' -12L-44 -12Z','#f3f0e6',ink,2);
+  for(let x=-56;x>l+10;x-=22)line(x,-1,x+6,-11,'#8fb3d9',2.4);
+  if(pile>.05){const r=4+14*ease(Math.min(1,pile*1.3));for(const [x,y,s] of [[-86,-12,1],[-70,-14,.8],[-80,-26,.65]])circle(x,y-r*.2,r*s,'#6b4319',ink,1.6);
+    for(let i=0;i<2;i++){const f=(time*1.3+i/2)%1;ctx.globalAlpha=(1-f)*.8;shape('M'+(-80+i*12)+' '+(-30-f*40)+'q-5 -7 0 -14q5 -7 0 -14',null,'#8fb34a',2.2);}ctx.globalAlpha=1;}
+}
+// The sheet spun around the raised fist, seen from the side.
+function rotor(x,y,r){
+  const a=time*24;
+  oval(x,y,r,9,0,'#ffffff1c');
+  for(const b of [0,pi]){
+    const c=cos(a+b),tip=x+c*r,w=4+6*Math.abs(sin(a+b));
+    shape('M'+x+' '+(y-5)+'L'+tip+' '+(y-w)+'L'+tip+' '+(y+w)+'L'+x+' '+(y+5)+'Z','#f3f0e6',ink,1.8);
+    circle(x+c*r*.7,y,3+2*Math.abs(c),'#6b4319');
+  }
+  circle(x,y,6,'#e0dccd',ink,1.6);
+}
+// A bazooka held one-handed, pointing down at the hero.
+function launcher(x,y,a){
+  at(x,y);ctx.rotate(a);
+  box(-18,-8,66,16,'#4c5a38');shape('M-18 -8H48V8H-18Z',null,ink,2);box(44,-10,8,20,'#2c3324');box(-6,8,6,10,ink);
+  restore();
+}
+function drawLump(s){at(s.x,s.y);circle(0,0,7,'#6b4319',ink,1.6);circle(-2,-2,2.4,'#9a6a34');restore();}
+function drawMark(s){
+  const e=s.boss,x=e.mark??hero.x,locked=e.ai==='fire'||e.timer<=.45,r=locked?40:52+8*sin(time*12);
+  at(x,ground-4);ctx.globalAlpha=.85;
+  oval(0,0,r,r*.3,0,null,locked?'#ff2a2a':'#ff9a3a',3);
+  for(const i of [-1,1]){line(i*(r+12),0,i*(r-14),0,'#ff2a2a',3);}
+  line(0,-r*.3-10,0,r*.3+10,'#ff2a2a',3);
+  restore();
+  if(locked)label('LOCKED',x,ground-30,15,'#ff5a4a',2,'Arial');
+  // The pilot's radio, along the top of the screen.
+  const t=time-s.born;
+  if(t<2.4){
+    at(camX+640,camY+118);ctx.globalAlpha=clamp((2.4-t)*4,0,1)*clamp(t*8,0,1);
+    box(-330,-26,660,52,'#050a07d8');box(-330,-26,660,3,'#39e18c');box(-330,23,660,3,'#39e18c');
+    label('📻  '+lines.lock.toUpperCase().slice(0,Math.floor(t*34)),0,1,20,'#b6ffd0',2,'"Courier New",monospace');
+    restore();
+  }
+}
+function drawRocket(s){
+  if(s.boom){
+    const f=clamp((s.age-s.travel)/.5,0,1);ctx.globalAlpha=1-f;glow(s.to,ground-40,60+120*f,'#ff9a3aaa');circle(s.to,ground-30,30+60*f,null,'#ffd27a',6*(1-f));ctx.globalAlpha=1;return;
+  }
+  const k=Math.min(1,s.age/s.travel),a=Math.atan2(2*k*(ground-6-s.y0),s.to-s.x0||1);
+  at(s.x,s.y);ctx.rotate(a);
+  glow(-26,0,22,'#ffb04a99');
+  shape('M-24 -7Q-34 0 -24 7Z','#ffcf5a');
+  shape('M-22 -6L-30 -14L-14 -6Z','#3c4a2c',ink,1.4);shape('M-22 6L-30 14L-14 6Z','#3c4a2c',ink,1.4);
+  shape('M-22 -7Q4 -14 14 -6Q24 0 14 6Q4 14 -22 7Z',vertical(-14,28,'#9a6a34','#6b4319','#3e250c'),ink,2);
+  for(const x of [-12,-2,8])shape('M'+x+' -8Q'+(x+5)+' 0 '+x+' 8',null,'#3e250c',1.6);
+  restore();
 }
 // The rolling wave, and the puddle it leaves behind.
 function drawPoop(s){
@@ -125,7 +261,12 @@ audio.extend(({noise,note,bell})=>{
     chomp(t){for(let i=0;i<5;i++){noise(1400,'bandpass',.4,.07,.003,t+i*.2);note(180,.12,.06,.003,t+i*.2,'triangle',120);}},
     gulp(t){for(let i=0;i<4;i++){note(260-i*20,.2,.14,.01,t+i*.22,'sine',120);noise(500,'lowpass',.3,.08,.01,t+i*.22);}},
     rumble(t){for(let i=0;i<6;i++)note(70+i*6,.22,.16,.02,t+i*.12,'sawtooth',55+i*4);noise(160,'lowpass',.5,.7,.05,t);},
-    splat(t){noise(260,'lowpass',1.3,.6,.004,t);note(85,.7,.5,.003,t,'sine',30);noise(900,'bandpass',.4,.4,.01,t+.05);bell(180,.03,t+.1);}
+    splat(t){noise(260,'lowpass',1.3,.6,.004,t);note(85,.7,.5,.003,t,'sine',30);noise(900,'bandpass',.4,.4,.01,t+.05);bell(180,.03,t+.1);},
+    rustle(t){for(let i=0;i<4;i++)noise(3200,'bandpass',.25,.18,.03,t+i*.2);},
+    chop(t){for(let i=0;i<5;i++){noise(140,'lowpass',.55,.07,.004,t+i*.084);note(62,.22,.07,.002,t+i*.084,'sine',42);}},
+    radio(t){noise(2400,'bandpass',.35,.22,.004,t);note(1250,.07,.12,.002,t+.22,'square');noise(2400,'bandpass',.3,.3,.01,t+2.7);note(1250,.06,.1,.002,t+3,'square');},
+    launch(t){noise(1600,'bandpass',.7,.5,.01,t);note(240,.25,.5,.01,t,'sawtooth',70);},
+    boom(t){noise(180,'lowpass',1.6,1.1,.004,t);note(60,.9,.9,.003,t,'sine',24);noise(1400,'bandpass',.5,.5,.01,t+.03);}
   };
   // A csárdás at full gallop: bass on the beat, strings off it, cimbalom and fiddle on top.
   const pitches={A4:440,B4:493.88,C5:523.25,D5:587.33,Ds5:622.25,E5:659.26,F5:698.46,G5:783.99,Gs5:830.61,A5:880,B5:987.77,C6:1046.5,D6:1174.66};
