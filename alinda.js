@@ -218,14 +218,22 @@ audio.extend(({noise,note})=>({fx:{
   bin(t){noise(700,'bandpass',.45,.2,.004,t);for(const [f,d] of [[210,0],[333,.04],[470,.11]])note(f,.12,.22,.002,t+d,'triangle',f*.9);},
   fireball(t){noise(700,'bandpass',.7,.5,.02,t);note(140,.16,.4,.02,t,'sawtooth',55);},
   breath(t){noise(900,'bandpass',.7,1.1,.08,t);noise(260,'lowpass',.6,1.1,.1,t);note(90,.14,1,.1,t,'sawtooth',60);}
-},tunes:{bin:{step:60/104/4,steps:64,play(n,t){
-  // Dustbin drums, a tipsy accordion and a tuba that has seen better days.
-  const bar=n>>4,root=[98,98,130.8,110][bar];
-  if(n%8===0)note(root,.26,.22,.01,t,'triangle',root*.97);
-  if(n%8===4)note(root*1.5,.2,.18,.01,t,'triangle',root*1.45);
-  if(n%4===2){noise(2600,'bandpass',.3,.07,.001,t);note(620+n%3*90,.06,.12,.001,t,'triangle');}
-  if(n%16===12)noise(900,'bandpass',.4,.2,.002,t);
-  const lead=[392,0,466,0,440,0,392,370,392,0,0,294,0,0,311,0][n%16];
-  if(lead&&n%32<28)for(const d of [1,1.006])note(lead*d*(bar===2?1.335:1),.05,.26,.03,t,'sawtooth',lead*d*(bar===2?1.33:.995));
+},tunes:{bin:{step:60/118/4,steps:128,play(n,t){
+  // Low strings, a rising minor motif and alternating floor drums.
+  const s=n%16,b=n>>4,r=[73.42,73.42,58.27,65.41,73.42,87.31,58.27,55][b];
+  if(!s){
+    for(const ratio of [1,1.5,2.378])note(r*ratio,.12,2.1,.16,t,'triangle',r*ratio*.997);
+  }
+  if([0,3,8,11,14].includes(s)){
+    const f=r*(s===3||s===11?3:2);
+    note(f,.17,.35,.024,t,'triangle');note(f*2,.034,.22,.025,t);
+  }
+  if([0,8,11].includes(s)||b%2&&s===14){
+    note(s===0?122:176,.42,.38,.003,t,'sine',48);
+    noise(450,'lowpass',.38,.29,.006,t);
+  }
+  if(s===4||s===12)noise(1200,'bandpass',.13,.22,.009,t);
+  const f=(b<4?[293.66,349.23,329.63,261.63,233.08,293.66,261.63,220]:[440,392,349.23,329.63,293.66,261.63,277.18,220])[b%4*2+(s>=8?1:0)];
+  if(s===0||s===8)for(const d of [1,1.005])note(f*d,.072,1.25,.12,t,'triangle',f*d*.995);
 }}}}));
 })();

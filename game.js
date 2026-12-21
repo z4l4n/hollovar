@@ -10,7 +10,7 @@ const keys=new Set();
 let scene='logo', elapsed=0, time=0, stage, camX=0,camY=0,shake=0,flash=0,red=0,freeze=0;
 let hero, enemies=[], motes=[], choices=[], selected=0, gates=[], cleared=false, gateTime=0;
 let nextStorm=7, attackBuffer=0, jumpBuffer=0, dodgeBuffer=0, combo=0, lastCut=-1;
-let kills=0, deaths=0, best=null, awakenings=0;
+let kills=0, deaths=0, revivals=0, best=null, awakenings=0;
 // What does not come back on this stage: beaten bosses and collected potions.
 let slain=new Set(), taken=new Set();
 const zones=['Külső várfal','A kísértetvonat','A várkonyha','A holtak hídja','Varjúváros','Az iskola','A sajtpince','A vastelep'];
@@ -39,7 +39,7 @@ let trainDist=0,clouds=[];
 let fallen=[];
 const weapons=[
   {id:'sword',name:'KARD',hint:'Kiegyensúlyozott',power:28,cost:18,duration:.34,delay:.4,reach:142,push:17},
-  {id:'fist',name:'BOXER',hint:'Pörgős, pengés ütések',power:16,cost:7,duration:.16,delay:.16,reach:100,push:12},
+  {id:'fist',name:'BOXER',hint:'Pörgős, pengés ütések',power:14.5,bossPower:12.5,cost:7,duration:.16,delay:.16,reach:96,push:12},
   {id:'axe',name:'BALTA',hint:'Lassú, széles csapás',power:42,cost:27,duration:.51,delay:.62,reach:179,push:28}
 ];
 let weapon=weapons[0];
@@ -84,6 +84,7 @@ function build(){
 }
 function state(s) {
   keys.clear();
+  if(s==='dead'&&scene==='play')deaths++;
   scene=s;elapsed=0;
   attackBuffer=jumpBuffer=dodgeBuffer=0;
 }
@@ -93,7 +94,7 @@ function wipe(){
   combo=0;lastCut=-1;motes=[];trainDist=0;wipeFight();
 }
 function reset() {
-  stage=kills=deaths=runTime=0;wipe();
+  stage=kills=deaths=revivals=runTime=0;wipe();
   hero={x:438,y:plank,vx:0,vy:0,dir:1,walk:0,grounded:true,coyote:.1,hp:100,max:100,full:100,flasks:3,smoke:0,burn:0,flat:0,
     stamina:100,wait:0,inv:0,stun:0,dash:0,cut:0,recover:0,heal:0,potions:3,power:28,regen:33,cost:25,
     land:0,parry:0,guardWait:0,perfect:0,pickup:0,paint:0,crit:0,slow:0,leech:0,pace:1,thorns:0,wings:false,airJump:false,phoenix:false,reborn:0,medicine:48,sting:false,stung:0,blessings:[],hit:new Set()};
@@ -225,11 +226,11 @@ function damageHero(e,amount) {
   audio.fx('hurt');
   if(p.thorns&&e.hp>0&&!e.intro){e.hp=Math.max(1,e.hp-p.thorns);e.blink=.14;burst(e.x,e.y-60,'#b9d977',14);}
   if(!p.hp&&p.phoenix){
-    p.phoenix=false;p.hp=p.max*.5;p.inv=2;p.reborn=1.6;red=0;
+    revivals++;p.phoenix=false;p.hp=p.max*.5;p.inv=2;p.reborn=1.6;red=0;
     burst(p.x,p.y-55,'#ff9a3a',60,320);audio.fx('ignite');
   }
   if(!p.hp){
-    deaths++;state('dead');audio.fx('dead');
+    state('dead');audio.fx('dead');
   }
 }
 // The gift of the beaten priest: every blow goes on stinging for a while, but never finishes anybody.
@@ -250,7 +251,7 @@ function hitEnemy(e,dir=hero.dir,critical=combo===3,force=1,fromAlly=false) {
     // Nothing can hurt him before the fight begins.
     burst(e.x-dir*24,e.y-96,'#ffe19a',12,150);audio.fx('holy');return;
   }
-  const targetScale=!fromAlly && weapon.id==='fist' && e.boss ? .75 : 1;
+  const targetScale=!fromAlly && e.boss && weapon.bossPower ? weapon.bossPower/weapon.power : 1;
   const damage=p.power*targetScale*force*(critical?1.6:1);
   e.hp=Math.max(0,e.hp-damage);e.blink=.14;
   if(p.sting){e.sting=(e.sting||0)+damage*stingShare;e.stingRate=e.sting/stingTime;}
@@ -326,7 +327,7 @@ function tickPlayer(dt) {
   }
   p.x+=p.vx*dt;
   const left=stage?gates[stage-1]+24:p.y>plank+4?edge:222;
-  p.x=clamp(p.x,left,gates[stage]-24);
+  p.x=clamp(p.x,left,gates[stage]-(lands[stage]?.exitBlocked?155:24));
   if(p.grounded)p.walk+=Math.abs(p.vx)*dt/22;
   const roof=stage===1&&onRoof(p.x);
   let floor=stage===1&&(!roof||p.y>ground+1)?Infinity:p.x<=edge&&p.y<=plank+1?plank:ground;
@@ -777,7 +778,7 @@ function tick(dt){
   shots=shots.filter(s=>s.life>0);
   lands[stage]?.tick?.(worldDt);
   if(scene!=='play')return;
-  if(!cleared&&!enemies.length){
+  if(!cleared&&!enemies.length&&!lands[stage]?.exitBlocked){
     cleared=true;audio.fx('gate');
     if(stage===finalStage){awakenings++;best=best==null?deaths:Math.min(best,deaths);saveRun();}
   }

@@ -101,7 +101,8 @@ const audio = (() => {
   function update(boss,hush,mode=0) {
     if(!ac) return;
     const now=ac.currentTime;
-    const target=mode?.05:hush?.02:1;
+    const target=hush?0:mode?.05:1;
+    if((level===0)!==(target===0))deck.gain.setTargetAtTime(hush?0:1.15,now,hush?.025:.16);
     if(level!==target){
       score.gain.setTargetAtTime(target,now,target<1?.06:.32);
       level=target;

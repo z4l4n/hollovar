@@ -331,14 +331,19 @@ function tanar(e){
     const arch=sin(k*pi);
     at(0,-70-26*arch);ctx.rotate(ease(k)*2*pi);stretched(arch);restore();
   }else if(ai==='grab'||ai==='sway'||ai==='tear'){
-    const a=ai==='sway'?rings.a*e.dir:0;
-    at(0,-157);ctx.rotate(-a);ctx.translate(0,157);
+    const a=ai==='grab'||rings.torn?0:rings.a*e.dir;
+    ctx.rotate(-a);
     for(const i of [-1,1]){
       const x=i*9-26*a+(ai==='tear'?10:0);
       limb([[i*5,-62],[i*8+8*a+6,-34],[x,-8]],15,i<0?suitDark:suit);shoe(x,0,trainer,.4);
     }
     torso(0,-62);teacherHead(2,-133,{angry:true});
-    for(const i of [-1,1]){limb([[i*13,-112],[i*23,-136],[i*21,-157]],13,i<0?suitDark:suit);hand(i*21,-159);}
+    for(const i of [-1,1]){
+      // The grip is on the lower rim, 18 pixels beyond the rope length.
+      const x=i*22*cos(a)/1.08,y=(ropeLength+18-hangLength+i*22*sin(a))/1.08;
+      const grip=ai==='grab'?mix(-159,y,k):rings.torn?-159:y;
+      limb([[i*13,-112],[i*27,(-112+grip)/2],[x,grip]],13,i<0?suitDark:suit);hand(x,grip);
+    }
     if(rings.torn)hoopsAt([-21,-159],[21,-159]);
     restore();
   }else if(ai==='leap'){

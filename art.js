@@ -460,7 +460,7 @@ function victory(mid){
     label(value,x+100,306,40,ivory,1,'Georgia');
     label(name,x+100,350,13,'#9fb0c4',4,'Arial');
   });
-  label('Legkevesebb halál eddig: '+best,mid,404,16,'#9fb0c4',1,'Arial');
+  label('Legkevesebb halál eddig: '+best+(revivals?'    ·    Főnixhamuval feltámadtál: '+revivals+'×':''),mid,404,16,'#9fb0c4',1,'Arial');
   const beat=.5+.5*sin(time*3);
   pill(mid-230,440,460,64,32,vertical(440,64,'#ffe3a0','#e0a64a'),'#fff1c8',2);
   glow(mid,472,200,'rgba(255,200,110,'+(.12+.1*beat)+')');
@@ -640,7 +640,7 @@ function frame(now) {
   touch.sync(dt);
   const dj=scene==='play'&&enemies.find(e=>e.kind==='bboy'&&e.active);
   const boss=enemies.find(e=>e.boss&&e.active),tune=scene==='play'&&(foes[boss?.kind]?.tune||lands[stage]?.tune);
-  audio.update(boss&&scene==='play',false,dj?dj.high?2:1:tune||0);
+  audio.update(boss&&scene==='play',scene==='play'&&lands[stage]?.silentDialogue,dj?dj.high?2:1:tune||0);
   if(scene==='gift'||scene==='heads')elapsed+=dt;
   else if(scene!=='pause'){
     if(freeze>0)freeze-=dt;
@@ -756,7 +756,7 @@ function creature(e){
     box(0,-2,e.range,2,'#e65b3b91');box(0,-3,e.range*h,3,'#ffe091');
     glow(18,-60,42*h,'#fc49146b');
   }
-  if(e.blink>0)ctx.rotate(-.12*e.blink/.14);
+  if(e.blink>0&&!(e.kind==='tanar'&&['sway','tear'].includes(e.ai)))ctx.rotate(-.12*e.blink/.14);
   (foes[e.kind]?.draw||creatures[e.kind])(e,h,lunge);
   if(e.blink>0)glow(0,-50,74,'#fffae8c1');
   restore();

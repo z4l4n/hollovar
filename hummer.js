@@ -42,6 +42,8 @@ let duel=false,witness=null;
 const driveKeys='A D   Kormány     ↑   Gáz     ↓   Fék, tolatás     SHIFT   Kézifék     SPACE   Duda     E   Szerelés';
 const touchRows=[['Bal hüvelykujj oldalra','Kormány'],['Bal hüvelykujj lefelé','Fék és tolatás'],['Duda','Megdermednek a varjak'],['Kézifék nyomva tartva','Csúszás'],['Ital','Szerelés']];
 lands[land]={
+  get exitBlocked(){return duel&&(enemies.some(e=>e.kind==='gazda')||shots.some(s=>s.runOver));},
+  get silentDialogue(){return car?.intro>0||car?.talk>0||duel&&enemies.some(e=>e.kind==='gazda'&&e.ai==='talk');},
   get drive(){return !duel;},rain:false,tune:'gazda',size,solids,get car(){return car;},get quiet(){return car.intro>0;},get parked(){return car.parked>=parkTime;},bay,
   get controls(){return duel?null:driveKeys;},
   get touchHelp(){return duel?null:touchRows;},
@@ -63,7 +65,7 @@ lands[land]={
   nextWave(){
     if(car.open)return false;
     if(!car.talk){
-      car.talk=12;car.vx=car.vy=car.speed=car.nitro=0;audio.fx('oldman');
+      car.talk=12;car.vx=car.vy=car.speed=car.nitro=0;
     }
     return true;
   },
@@ -247,7 +249,7 @@ function tick(dt){
   if(car.talk){car.talk-=dt;if(car.talk<=0)openStable();return;}
   if(car.intro>0){
     const t=introTime-car.intro,pass=at=>t<at&&t+dt>=at;
-    if(pass(.2)||pass(1.3))audio.fx('caw');if(pass(speechAt))audio.fx('oldman');if(pass(keysAt))audio.fx('keys');
+    if(pass(.2)||pass(1.3))audio.fx('caw');if(pass(keysAt))audio.fx('keys');
     car.intro-=dt;if(car.intro<=0)setOff();
     return;
   }
@@ -723,7 +725,7 @@ foes.gazda={name:'KASZÁS TATA',boss:true,hp:330,scale:1.25,body:[34,150],sight:
   blocks:(e,dir)=>e.ai==='talk'&&shield(e,dir),
   tick(e,dt){
     const dist=Math.abs(hero.x-e.x),mad=e.hp<e.max/2;
-    if(!e.started){e.started=true;faceHero(e);say(e,threat,5.4);setAi(e,'talk',5.6,'threat');return;}
+    if(!e.started){e.started=true;faceHero(e);say(e,threat,5.4);setAi(e,'talk',5.6);return;}
     if(e.ai==='talk'){faceHero(e);if(e.timer<=0)setAi(e,'idle',0);return;}
     if(!e.mad&&mad&&['idle','rest'].includes(e.ai)){e.mad=true;faceHero(e);say(e,'Na megállj, te gyík!',1.6);setAi(e,'whet',1.1,'whet');return;}
     if(e.ai==='whet'){
@@ -767,7 +769,7 @@ function runOver(e){
   const body=fallen.at(-1),x=e.x,from=x-runFrom,speed=runFrom/(wreckTime*hitShare);
   if(body)say(body,'Mi a...? A Hummerem!',1.3);
   audio.fx('nitro');
-  shots.push({x:from,age:0,life:wreckTime,
+  shots.push({runOver:true,x:from,age:0,life:wreckTime,
     tick(s,dt){
       s.x=from+speed*s.age;
       if(Math.random()<dt*30)burst(s.x-150,ground-10,'#8a6a3e',2,120);
@@ -776,7 +778,11 @@ function runOver(e){
     },
     draw(s){
       parkedHummer(s.x,ground-6);
-      at(s.x,ground-6,1.2);ctx.beginPath();ctx.rect(-110,-104,150,30);ctx.clip();at(-44,-62,.8);crowBody();restore();restore();
+      at(s.x,ground-6,1.2);
+      shape('M-54 -104H18L38 -75H-54Z','#91c9de',ink,2);
+      save();ctx.beginPath();ctx.rect(-58,-172,110,97);ctx.clip();
+      at(-26,-44+2*sin(s.age*28),1.38);crowBody();restore();
+      restore();line(-55,-74,38,-74,ink,3);restore();
       at(s.x,ground-6,1.2);for(let i=0;i<4;i++)line(-150-i*30,-40-i*14,-190-i*40,-40-i*14,'#ffffff40',3);restore();
     }});
 }
@@ -863,10 +869,10 @@ audio.extend(({noise,note,bell,out,context})=>{
     crash(t){noise(700,'lowpass',.8,.35,.002,t);noise(3000,'bandpass',.3,.25,.002,t);for(const f of [310,470,720])note(f,.09,.4,.002,t,'triangle',f*.8);},
     wrench(t){for(let i=0;i<4;i++)note(1300+i%2*300,.1,.08,.002,t+i*.11,'triangle');bell(392,.07,t+.45);},
     keys(t){for(let i=0;i<6;i++)note(2100+i%3*420,.07,.09,.002,t+i*.07,'triangle');},
-    threat(t){[...threat.toLowerCase()].filter(c=>voices[c]).forEach((v,i)=>speak(v,t+.05+i*.088,i%4===0,i%7===6,.8+.14*Math.sin(i*1.3),1));},
+
     scythe(t){noise(2200,'bandpass',.5,.24,.05,t);note(1400,.04,.2,.02,t,'sine',700);},
     whet(t){for(let i=0;i<4;i++)noise(5200,'bandpass',.35,.14,.01,t+i*.22);},
-    oldman(t){[...words.toLowerCase()].filter(c=>voices[c]).forEach((v,i)=>speak(v,t+.1+i*.15,i%5===0,i%9===8,.86+.12*Math.sin(i*1.7),.9));}
+
   },tunes:{gazda:{step:60/94/4,steps:128,play(n,t){
     // A slow swaying beat, a sliding bass, a whining lead, and the rapper over it. During the story only the beat.
     const s=n%16,quiet=car?.intro>0;bar=n>>4;
