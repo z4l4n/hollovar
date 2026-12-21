@@ -178,6 +178,13 @@ const audio = (() => {
     noise(shout?1550:4200,'bandpass',shout?.15:.19,shout?.19:.51,.044,t);
     if(!shout)noise(970,'bandpass',.23,1.44,.19,t);
   }
+  function impact(t,body,edge,tail,volume){
+    const pitch=rand(.91,1.08);
+    noise(edge*pitch,'bandpass',volume*.73,.047,.001,t);
+    noise(body*2.7,'lowpass',volume,tail,.003,t);
+    note(body*pitch,volume*.52,tail*.76,.002,t,'triangle',body*.29);
+    noise(edge*.36*pitch,'bandpass',volume*.34,tail*.8,.012,t+.018);
+  }
   function fx(id) {
     if(!ac) return;
     const t=ac.currentTime;
@@ -185,7 +192,7 @@ const audio = (() => {
     switch(id) {
       case 'thunder':noise(87,'lowpass',1.25,4,.28);noise(200,'lowpass',.32,2,.19,t+.24);break;
       case 'land':noise(265,'lowpass',.55,.28);noise(2300,'bandpass',.09,.21);break;
-      case 'cut':noise(1450,'bandpass',.22,.34,.06);note(470,.06,.22,.04,t,'triangle',72);break;
+      case 'cut':noise(2050,'bandpass',.19,.18,.032,t);noise(475,'lowpass',.48,.24,.055,t);break;
       case 'dash':noise(740,'lowpass',.4,.4,.09);break;
       case 'bubbles':
         noise(445,'lowpass',.12,.99,.32);
@@ -268,7 +275,7 @@ const audio = (() => {
         noise(900,'bandpass',.34,.85,.12,t+1.62);
         break;
       case 'high':note(196,.17,1.4,.04,t,'triangle',58);noise(420,'lowpass',.4,.9,.1);break;
-      case 'crit':noise(330,'lowpass',.85,.5);note(96,.4,.6,.004,t,'sine',30);bell(622,.1);break;
+      case 'crit':impact(t,128,2100,.4,.82);break;
       case 'bless':
         [261.63,329.63,392,523.25].forEach((f,i)=>note(f,.075,2.5,.35,t+i*.09,'triangle'));
         bell(523.25,.1,t+.58);bell(783.99,.07,t+.72);break;
@@ -277,7 +284,7 @@ const audio = (() => {
       case 'glug':
         for(let i=0;i<7;i++)note(210-i*14,.12,.11,.008,t+.1+i*.1,'sine',95);
         noise(700,'lowpass',.25,.9,.05,t+.08);break;
-      case 'holy':bell(880,.05);noise(3200,'bandpass',.1,.14);break;
+      case 'holy':impact(t,242,3700,.19,.48);break;
       case 'sting':
         noise(5200,'highpass',.16,.95,.03);noise(3100,'bandpass',.2,.8,.02,t+.05);
         note(410,.12,.3,.02,t+.06,'triangle',760);note(690,.1,.34,.02,t+.36,'triangle',380);
@@ -299,15 +306,15 @@ const audio = (() => {
           note(185,.046,.33,.13,t+i*.24,'triangle',64);
         }
         break;
-      case 'parry':bell(676,.16);noise(2640,'bandpass',.24,.19);break;
-      case 'evade':noise(1400,'bandpass',.19,.47,.12);bell(523,.06);break;
-      case 'heavy':noise(405,'lowpass',.79,.42);note(192,.42,.42,.005,t,'sine',32);bell(468,.06);break;
+      case 'parry':impact(t,288,4300,.31,.74);break;
+      case 'evade':noise(1400,'bandpass',.19,.47,.12);break;
+      case 'heavy':impact(t,154,2850,.33,.74);break;
       case 'rail':noise(180,'lowpass',.29,.17);note(74,.067,.25,.01,t,'triangle',43);break;
       case 'jabWhoosh':noise(980,'bandpass',.15,.095,.02,t);break;
-      case 'fistHit':noise(550,'lowpass',.55,.11);note(rand(130,152),.38,.13,.002,t,'sine',47);break;
-      case 'axeHit':noise(620,'lowpass',.7,.3);note(105,.46,.32,.003,t,'triangle',32);bell(835,.045);break;
-      case 'shieldHit':noise(1700,'bandpass',.4,.065);note(210,.32,.16,.001,t,'triangle',105);bell(640,.08);break;
-      case 'lidHit':noise(3200,'highpass',.22,.1);bell(960,.13);bell(1445,.09);break;
+      case 'fistHit':impact(t,143,1150,.118,.5);break;
+      case 'axeHit':impact(t,118,1630,.34,.76);break;
+      case 'shieldHit':impact(t,265,4050,.22,.62);break;
+      case 'lidHit':impact(t,338,4600,.18,.55);break;
       case 'rev':
         note(56,.17,2.52,.47,t,'triangle',132);
         note(42,.085,2.35,.24,t,'sawtooth',117);
@@ -329,7 +336,7 @@ const audio = (() => {
           note(f*2.08,.055,.16,.017,t+i*.051,'triangle',f*1.1);
         }
         break;
-      case 'hit':noise(830,'lowpass',.6,.24);note(161,.35,.28,.002,t,'sine',41);bell(713,.042);break;
+      case 'hit':impact(t,172,3100,.21,.56);break;
       case 'hurt':noise(245,'lowpass',.95,.49);note(127,.24,.63,.01,t,'triangle',32);break;
       case 'warn':note(144,.11,.67,.2,t,'triangle',242);break;
       case 'heal':bell(392,.09);bell(587.33,.054,t+.16);break;

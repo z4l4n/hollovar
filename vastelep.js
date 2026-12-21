@@ -69,7 +69,7 @@ function help(a,dt){
     if(boss&&!a.hit&&Math.abs(boss.x-a.x)<105){
       a.hit=true;
       const {power,sting}=hero;
-      Object.assign(hero,{power:38,sting:false});hitEnemy(boss,a.dir,false);Object.assign(hero,{power,sting});
+      Object.assign(hero,{power:38,sting:false});hitEnemy(boss,a.dir,false,1,true);Object.assign(hero,{power,sting});
     }
     if(a.timer<=0)setAi(a,'rise',.5);
   }else if(a.ai==='rise'&&a.timer<=0)setAi(a,'toke',1.5,'smoke');

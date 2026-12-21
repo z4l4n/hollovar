@@ -43,7 +43,7 @@ foes.alinda={name:'ALINDA',boss:true,hp:290,body:[36,150],sight:560,waits:true,s
         if(e.timer<=0){if(--e.left)blow(e);else setAi(e,'rest',1);}
       }else if(e.move==='breath'){
         const k=u(e);
-        if(k<.8&&!e.hit&&inReach(e,90+190*Math.min(1,k*3),112))hurt(e,20);
+        if(k<.8&&!e.hit&&inReach(e,90+160*Math.min(1,k*3),112))hurt(e,18);
         if(e.ai==='swing'&&e.timer<=0)setAi(e,'rest',.95);
       }else{
         if(dist>64)surge(e,e.dir*330,dt);
@@ -60,13 +60,13 @@ foes.alinda={name:'ALINDA',boss:true,hp:290,body:[36,150],sight:560,waits:true,s
 };
 function next(e,dist){
   const move=dist>=150?(e.fire?'blow':'roll'):e.fire&&e.n%2===0?'breath':'swipe';
-  e.n++;e.move=move;e.second=0;e.range={roll:460,breath:280,blow:0}[move]??130;
-  setAi(e,'wind',{roll:.68,breath:.66,blow:.62}[move]||.42,{roll:'scrape',breath:'flame',blow:'flame'}[move]||'warn');
+  e.n++;e.move=move;e.second=0;e.range={roll:460,breath:250,blow:0}[move]??130;
+  setAi(e,'wind',{roll:.68,breath:.8,blow:.75}[move]||.42,{roll:'scrape',breath:'flame',blow:'flame'}[move]||'warn');
 }
 // A ball of burning brandy that sinks from her mouth to the ground. Low enough to jump, and a dodge goes through it.
 function blow(e){
   faceHero(e);setAi(e,'swing',.46,'fireball');
-  shots.push({x:e.x+e.dir*70,y:ground-118,vx:e.dir*530,life:1.8,age:0,fire:true,
+  shots.push({x:e.x+e.dir*70,y:ground-118,vx:e.dir*460,life:1.8,age:0,fire:true,
     tick(s,dt){
       s.x+=s.vx*dt;s.y=ground-40-78*Math.exp(-s.age*6);
       if(Math.random()<dt*40)burst(s.x,s.y,Math.random()<.5?'#ff8a2e':'#ffd566',1,80);
@@ -181,7 +181,7 @@ function alinda(e){
   circle(...hand,6,skinTone,ink,1.8);grime([hand[0],hand[1],2]);
   if(spark){at(34,-46);box(-3,0,7,12,'#c23b30');flame(0,-2,.5+.2*sin(time*30));circle(0,9,5.4,skinTone,ink,1.8);restore();}
   if(drink>.66&&drink<.95){at(24,-44);ctx.rotate(-.25);fireCone(150,(drink-.66)/.29);restore();}
-  if(breath&&ai==='swing'){at(24,-42);ctx.rotate(.3);fireCone(e.move==='blow'?120:255,k);restore();}
+  if(breath&&ai==='swing'){at(24,-42);ctx.rotate(.3);fireCone(e.move==='blow'?120:225,k);restore();}
   if(breath&&ai==='wind')glow(24,-44,22+34*k,'#ff9a3ac0');
   restore();
   // The bin hides the rest of her.

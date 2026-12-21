@@ -9,7 +9,7 @@ const lift=190,flightTime=3.4;
 foes.fosoman={name:'FOSÓMAN',boss:true,hp:520,scale:1.12,body:[46,150],sight:760,waits:true,steady:true,still:true,tune:'chase',fallTime:1.5,
   tick(e,dt){
     const dx=hero.x-e.x,dist=Math.abs(dx);e.dt=dt;
-    if(!e.started){e.started=true;e.n=0;faceHero(e);say(e,lines.hello,2);snack(e,2.4);return;}
+    if(!e.started){e.started=true;e.n=0;faceHero(e);say(e,lines.hello,2);snack(e,1.55);return;}
     if(!e.big&&e.hp<=e.max*.5&&['idle','rest','relief'].includes(e.ai)){e.big=true;faceHero(e);say(e,lines.big,1.4);sheet(e);return;}
     if(e.big)chopper(e,dt);
     if(chopping(e))return;
@@ -27,7 +27,7 @@ foes.fosoman={name:'FOSÓMAN',boss:true,hp:520,scale:1.12,body:[46,150],sight:76
       faceHero(e);
       e.hunt=(e.hunt||0)+dt;
       // Two bumps, then the next snack. Somebody who keeps away gets the snack at once.
-      if(e.n>=2||e.hunt>1.8&&dist>260){e.n=0;e.hunt=0;if(e.big)sheet(e);else snack(e,2);return;}
+      if(e.n>=2||e.hunt>1.8&&dist>260){e.n=0;e.hunt=0;if(e.big)sheet(e);else snack(e,1.35);return;}
       if(dist>105){roam(e,e.dir*(e.big?170:140),dt);e.walk+=dt*8;return;}
       e.hunt=0;e.hit=false;e.n++;setAi(e,'wind',e.big?.42:.52,'warn');
     }else if(e.ai==='wind'){

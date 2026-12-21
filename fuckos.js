@@ -71,14 +71,28 @@ function shoot(e){
 
 // --- Drawing ---
 const skin='#a8704a',skinDark='#7d4e32',denim='#34507f',denimDark='#263c62';
-const shirt='M-20 -60Q-33 -56 -38 -37L-28 -31Q-37 -12 -31 3Q0 14 33 3Q41 -12 29 -31L38 -37Q34 -56 19 -60Q0 -55 -20 -60Z';
-// One trouser leg. With wide it swells up like a tent.
+function jersey(e,wide){
+  at(0,0,1+.17*wide,1);
+  shape('M-10 -61Q-25 -60 -24 -48L-21 -31L-25 2Q-4 9 25 3L22 -29Q28 -58 12 -61Z',vertical(-60,68,'#383d49','#161822'),ink,2.5);
+  shape('M-19 -41L-12 -4L-21 0ZM21 -19L8 -9L21 -13Z','#10121b');
+  shape('M-23 -2Q0 4 24 -1',null,'#86313c',2);
+  at(0,-25,e.dir,1);label('2PAC',0,4,15,'#f5f2e8',0,'"Arial Black",Arial');
+  shape('M-12 -11Q0 -18 12 -11L12 -7Q0 -12 -12 -7Z','#c63338');restore();restore();
+  shape('M-12 -58Q2 -30 14 -58',null,ink,5);shape('M-12 -58Q2 -30 14 -58',null,'#f0c75e',2.6);
+}
+function arm(side,points,wide){
+  const shoulder=[side*(18+4*wide),-49],elbow=points.slice(0,2);
+  limb([shoulder,elbow,points.slice(2)],13+2*wide,side<0?skinDark:skin);
+  at(...shoulder);ctx.rotate(Math.atan2(elbow[1]+49,elbow[0]-shoulder[0])-pi/2);
+  shape('M-9 0Q-8 -11 1 -10Q10 -10 10 0L11 14Q0 18 -11 14Z','#303440',ink,2);
+  line(-9,11,9,11,'#aa3640',2);restore();
+}
 function leg(side,hip,knee,foot,wide,c){
-  const a=15+24*wide,b=13+30*wide;
-  limb([hip,knee,foot],a,c,b);
-  shape('M'+(foot[0]-b*.62)+' '+(foot[1]-3)+'L'+(foot[0]+b*.62)+' '+(foot[1]-3)+'L'+(foot[0]+b*.68)+' '+(foot[1]+6)+'H'+(foot[0]-b*.68)+'Z',c,ink,2);
-  if(wide>.3)for(let i=0;i<3;i++)shape('M'+(knee[0]-a*.4)+' '+(knee[1]+i*9-4)+'q'+a*.4+' 6 '+a*.8+' 0',null,'#1b2c4a',1.8);
-  shoe(foot[0]+3,foot[1]+10,'#f2f0ea');
+  limb([hip,knee,foot],21+10*wide,c,17+8*wide);
+  line(knee[0]-6,knee[1]-3,knee[0]+4,knee[1]+1,'#192d4a',2);
+  at(...foot);ctx.scale(1+.22*wide,1);
+  shape('M-10 -6L10 -5L11 3L-10 4Z',c,ink,2);
+  shoe(0,11,'#ece8df');line(2,4,7,6,'#ab3036',2);restore();
 }
 function middleFinger(x,y,s=1,turn=0){
   at(x,y,s);ctx.rotate(turn);
@@ -96,29 +110,26 @@ function fuckos(e){
   const ai=e.ai,k=u(e),run=ai==='idle'&&Math.abs(e.vx)>20,gas=e.move==='gas'&&(ai==='wind'||ai==='swing');
   const grow=e.big?ai==='flash'?ease(clamp((k-.35)/.5,0,1)):1:0,wide=grow*(1+.04*sin(time*9)),flip=ai==='finger'||ai==='more',west=ai==='west';
   at(0,ground-e.y);groundShadow(54+26*wide);restore();
-  if(!e.active){loiter(e);return;}
+  const waiting=!e.active;
   const bob=run?3*Math.abs(sin(e.walk)):1.2*sin(time*3),air=ai==='jump';
   save();ctx.scale(1.06,1.06);
   for(const i of [-1,1]){
-    const a=e.walk+(i>0?pi:0),x=run?sin(a)*(20+8*wide):i*(13+17*wide),lift=run?Math.max(0,cos(a))*14:0;
+    const a=e.walk+(i>0?pi:0),x=run?sin(a)*(20+8*wide):i*(14+6*wide),lift=run?Math.max(0,cos(a))*14:0;
     const kick=ai==='swing'&&e.move==='kick'&&i>0?sin(Math.min(1,k*1.2)*pi):0;
-    leg(i,[i*(5+4*wide),-56],kick?[26,-58-8*kick]:[x*.75+5,-32-lift*.5-(air?10:0)],kick?[26+42*kick,-12-46*kick]:[x,-11-lift-(air?10:0)],wide,i<0?denimDark:denim);
+    leg(i,[i*(10+4*wide),-56],kick?[mix(x*.75+5,29,kick),-32-31*kick]:[x*.75+5,-32-lift*.5-(air?10:0)],kick?[x+(64-x)*kick,-12-46*kick]:[x,-11-lift-(air?10:0)],wide,i<0?denimDark:denim);
   }
   if(wide>.3)at(0,0,e.dir,1),label('05',-e.dir*16,-34,15+4*wide,'#f0c75e',0,'"Arial Black",Arial'),restore();
   at(0,-56-bob);
   ctx.rotate(ai==='cough'?.42+.08*sin(time*21):gas?ai==='swing'?.12:-.16*k:ai==='swing'?-.22:run?.14:flip?-.07:west?-.1+.03*sin(time*6):0);
-  box(-25-3*wide,-2,52+6*wide,8,'#15181e');box(-3,-5,9,9,'#f0c75e');
-  const far=west?[-34,-34,-18,-14]:flip?[-34,-58,-40,-84]:gas?[8,-30,28,-58]:ai==='cough'?[-8,-18,10,-8]:run?[-24,-28,-14,-10+9*sin(e.walk)]:ai==='flash'?[-38,-52,-30,-78]:[-25,-28,-16,-8];
-  limb([[-14,-52],far.slice(0,2),far.slice(2)],13,skinDark);
-  // The shirt, with a bandana knotted over the letters.
-  shape(shirt,vertical(-60,68,'#22252c','#15171c'),ink,2.6);
-  at(0,-25,e.dir,1);label('2PAC',2,4,19,'#f5f2e8',0,'"Arial Black",Arial');shape('M-14 -13Q0 -20 14 -13L14 -8Q0 -14 -14 -8Z','#b3262e');shape('M13 -13l7 -3l-2 5l4 3l-8 -1Z','#b3262e');restore();
-  shape('M-13 -58Q2 -32 16 -58',null,ink,6);shape('M-13 -58Q2 -32 16 -58',null,'#f0c75e',3.8);
+  const far=west?[-34,-34,-18,-14]:flip?[-34,-58,-40,-84]:gas?[8,-30,28,-58]:ai==='cough'?[-8,-18,10,-8]:run?[-24,-28,-14,-10+9*sin(e.walk)]:ai==='flash'?[-38,-52,-30,-78]:[-33-4*wide,-28,-31-5*wide,-9];
+  arm(-1,far,wide);
+  if(!flip)circle(far[2],far[3],6.2,skinDark,ink,2);
+  jersey(e,wide);
   shape('M-12 -72V-58Q1 -51 14 -58V-72Z',skinDark,ink,2);
   face(e,2,-82,{open:ai==='more'||ai==='cough'||ai==='swing'||gas&&ai==='swing',drink:ai==='yoghurt'?k:-1,puffed:gas&&ai==='wind'?k:0,wink:west&&k>.28&&k<.8});
   if(e.big&&ai!=='flash')crown(-116);
-  if(flip)middleFinger(far[2],far[3],1.15,-.12+.1*sin(time*13));else circle(far[2],far[3],6.2,skinDark,ink,2);
-  let near=[25,-30,32,-12];
+  if(flip)middleFinger(far[2],far[3],1.15,-.12+.1*sin(time*13));
+  let near=[32+4*wide,-29,30+5*wide,-8];
   if(ai==='yoghurt'){const lift=sin(Math.min(1,k*1.5)*pi*.5);near=[30,-40+6*lift,mix(30,20,lift),mix(-32,-72,lift)];}
   else if(west){const lift=ease(clamp(k*6,0,1));near=[mix(28,44,lift),mix(-32,-34,lift),mix(32,66,lift),mix(-12,-56,lift)];}
   else if(flip)near=[35,-58,44,-88];
@@ -128,9 +139,11 @@ function fuckos(e){
   else if(run)near=[24,-30,34,-24-9*sin(e.walk)];
   else if(ai==='flash')near=[38,-52,30,-78];
   else if(air)near=[36,-66,52,-84];
-  limb([[14,-52],near.slice(0,2),near.slice(2)],13.5,skin);
+  if(waiting)near=[35,-31,36,-50];
+  arm(1,near,wide);
   const [x,y]=near.slice(2);
-  if(ai==='yoghurt'){
+  if(waiting){shape('M27 -66H46L43 -44H30Z','#f4a7bd',ink,2);box(25,-68,23,4,'#eee');circle(x,y,6,skin,ink,2);}
+  else if(ai==='yoghurt'){
     const tip=-1.5*clamp(k*1.7-.2,0,1);at(x+4,y-2);ctx.rotate(tip);
     shape('M-10 -15H10L7 12H-7Z','#f4a7bd',ink,2);box(-12,-18,24,4,'#e9e6df');at(0,0,e.dir,1);label('JOGI',0,-1,8.5,'#8d2440',0,'"Arial Black",Arial');restore();restore();circle(x,y+2,6,skin,ink,2);
   }else if(west)westSide(x,y,1.45,.14+.12*sin(time*8));
@@ -154,16 +167,6 @@ function fuckos(e){
   ctx.globalAlpha=1;
   if(ai==='flash')pose(k,e.dir);
   restore();
-}
-// He leans on the wall with his cup and waits for his turn.
-function loiter(e){
-  const b=sin(time*2);
-  limb([[-5,-56],[-9,-32],[-12,-11]],15,denimDark,13);shoe(-10,0,'#f2f0ea');
-  limb([[5,-56],[21,-36],[4,-18]],15,denim,13);shoe(8,-8,'#f2f0ea',.5);
-  at(0,-56+b);ctx.rotate(-.1);limb([[-14,-52],[-24,-28],[-14,-8]],13,skinDark);
-  shape(shirt,'#1b1d23',ink,2.6);at(0,-25,e.dir,1);label('2PAC',2,4,19,'#f5f2e8',0,'"Arial Black",Arial');restore();
-  shape('M-12 -72V-58Q1 -51 14 -58V-72Z',skinDark,ink,2);face(e,2,-82,{drink:-1});
-  limb([[14,-52],[28,-36],[30,-56]],13.5,skin);shape('M22 -74H42L39 -50H25Z','#f4a7bd',ink,2);box(20,-77,24,4,'#e9e6df');circle(31,-56,6,skin,ink,2);restore();
 }
 // A round, sleepy face with a double chin, thin moustache and a flat cap. He should have left school ten years ago.
 function face(e,x,y,{open,drink=-1,puffed=0,wink=false}){

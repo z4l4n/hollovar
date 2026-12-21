@@ -39,7 +39,7 @@ let trainDist=0,clouds=[];
 let fallen=[];
 const weapons=[
   {id:'sword',name:'KARD',hint:'Kiegyensúlyozott',power:28,cost:18,duration:.34,delay:.4,reach:142,push:17},
-  {id:'fist',name:'BOXER',hint:'Pörgős, pengés ütések',power:13,cost:7,duration:.16,delay:.16,reach:92,push:12},
+  {id:'fist',name:'BOXER',hint:'Pörgős, pengés ütések',power:16,cost:7,duration:.16,delay:.16,reach:100,push:12},
   {id:'axe',name:'BALTA',hint:'Lassú, széles csapás',power:42,cost:27,duration:.51,delay:.62,reach:179,push:28}
 ];
 let weapon=weapons[0];
@@ -123,7 +123,7 @@ function retry(){
 }
 function enemy(x,kind) {
   const own=foes[kind],boss=own?!!own.boss:['tata','novice','bboy'].includes(kind), heavy=kind==='heavy';
-  const max=Math.round((1+.05*stage)*(own?own.hp:({tata:300,novice:490,bboy:290,heavy:101,cutsu:128,beaver:184,smoker:83,granny:152,jeep:140,bike:90})[kind]||61));
+  const max=Math.round((1+.05*stage)*(own?own.hp:({tata:300,novice:490,bboy:290,heavy:101,cutsu:128,beaver:146,smoker:83,granny:152,jeep:62,bike:90})[kind]||61));
   return {x,y:ground,kind,boss,heavy,max,hp:max,dir:-1,walk:0,vy:0,vx:0,ai:'idle',timer:0,
     wind:0,range:0,hit:false,stun:0,blink:0,active:false,phase:0,intro:kind==='novice',scale:own?own.scale||1:kind==='novice'?1.6:kind==='bboy'?1.2:boss?1.83:heavy?1.21:1,
     turn:rand(1.7,3.8),home:x};
@@ -239,7 +239,7 @@ function sting(e,dt){
   e.sting-=bite;e.hp=Math.max(Math.min(e.hp,1),e.hp-bite);
   if(Math.random()<dt*16)burst(e.x+rand(-22,22),e.y-rand(30,100)*e.scale,'#c4e84e',1,50);
 }
-function hitEnemy(e,dir=hero.dir,critical=combo===3,force=1) {
+function hitEnemy(e,dir=hero.dir,critical=combo===3,force=1,fromAlly=false) {
   const p=hero;
   e.active=true;
   if(foes[e.kind]?.blocks?.(e,dir,force))return;
@@ -250,7 +250,8 @@ function hitEnemy(e,dir=hero.dir,critical=combo===3,force=1) {
     // Nothing can hurt him before the fight begins.
     burst(e.x-dir*24,e.y-96,'#ffe19a',12,150);audio.fx('holy');return;
   }
-  const damage=p.power*force*(critical?1.6:1);
+  const targetScale=!fromAlly && weapon.id==='fist' && e.boss ? .75 : 1;
+  const damage=p.power*targetScale*force*(critical?1.6:1);
   e.hp=Math.max(0,e.hp-damage);e.blink=.14;
   if(p.sting){e.sting=(e.sting||0)+damage*stingShare;e.stingRate=e.sting/stingTime;}
   const planted=e.kind==='beaver'&&e.ai!=='idle'||foes[e.kind]?.steady;
@@ -379,9 +380,9 @@ function tickVehicle(e,dt) {
     }
     return;
   }
-  e.vx=e.dir*(car?415:524);e.x+=e.vx*dt;e.walk+=Math.abs(e.vx)*dt/26;
+  e.vx=e.dir*(car?350:524);e.x+=e.vx*dt;e.walk+=Math.abs(e.vx)*dt/26;
   if(!e.hit&&Math.abs(hero.x-e.x)<(car?118:77)&&ground-hero.y<(car?101:76)){
-    damageHero(e,car?31:23);e.hit=true;
+    damageHero(e,car?13:23);e.hit=true;
   }
   if(e.timer<0||e.x<left||e.x>right){
     e.ai='idle';e.x=clamp(e.x,left,right);
